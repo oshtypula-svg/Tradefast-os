@@ -1,3 +1,6 @@
 # Copy to .dev.vars for `wrangler dev`. Never commit real values.
+# Both values are printed by `pnpm db:start`. The publishable key is public;
+# the API needs no secret keys yet.
 SUPABASE_URL=http://127.0.0.1:54321
-SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_PUBLISHABLE_KEY=
+ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:8081
