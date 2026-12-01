@@ -1,0 +1,69 @@
+.tf-auth {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--tf-space-4);
+  background: var(--tf-color-background);
+}
+
+.tf-auth__card {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  gap: var(--tf-space-4);
+  padding: var(--tf-space-6);
+  background: var(--tf-color-surface);
+  border: 1px solid var(--tf-color-border);
+  border-radius: var(--tf-radius-lg);
+}
+
+.tf-auth__brand {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.tf-auth h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  color: var(--tf-color-text);
+}
+
+.tf-auth__lead {
+  margin: 0;
+  color: var(--tf-color-text-muted);
+}
+
+.tf-auth form {
+  display: grid;
+  gap: var(--tf-space-4);
+}
+
+.tf-auth__links {
+  display: grid;
+  gap: var(--tf-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tf-auth a {
+  color: var(--tf-color-primary);
+  font-weight: 600;
+}
+
+.tf-auth__message {
+  margin: 0;
+  padding: var(--tf-space-3);
+  border-radius: var(--tf-radius-md);
+  border: 1px solid var(--tf-color-border-strong);
+  color: var(--tf-color-text);
+}
+
+.tf-auth__message--error {
+  border-color: var(--tf-color-danger);
+}
+
+.tf-auth__message--notice {
+  border-color: var(--tf-color-success);
+}

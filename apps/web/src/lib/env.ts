@@ -1,0 +1,43 @@
+/** Public settings. Both values are safe in the browser. */
+export function supabaseEnv(): { url: string; publishableKey: string } {
+  const url = process.env["NEXT_PUBLIC_SUPABASE_URL"];
+  const publishableKey = process.env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !publishableKey) {
+    throw new Error(
+      "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in apps/web/.env.local (see .env.example).",
+    );
+  }
+  return { url, publishableKey };
+}
+
+export function siteUrl(): string {
+  return (process.env["NEXT_PUBLIC_SITE_URL"] ?? "http://127.0.0.1:3000").replace(/\/$/, "");
+}
+
+/** Pages anyone can open without signing in. */
+export const PUBLIC_PATHS = [
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/check-email",
+  "/reset-password",
+  "/auth/",
+  "/styleguide",
+];
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some((p) =>
+    p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
+
+/**
+ * Where to go after signing in. Only same-site paths are allowed, so a link
+ * like /sign-in?next=https://evil.example cannot send people elsewhere.
+ */
+export function safeNext(value: string | null | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\"))
+    return "/";
+  if (isPublicPath(value.split("?")[0] ?? "")) return "/";
+  return value;
+}

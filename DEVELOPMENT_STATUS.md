@@ -6,7 +6,7 @@ hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 3 of 9)
+- [ ] Phase 02: Authentication and company accounts (in progress, step 4 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -140,3 +140,32 @@ hosted infrastructure, paid services or real customer data exist.
     passed, including real sign-up, sign-in, wrong password, sign-out, an
     unknown email asking for a code, and `/v1/me` through the API.
 - Next: step 4, web sign-up and sign-in.
+
+### 2026-12-01: Phase 02 step 4, web sign-up and sign-in
+
+- Scope: web pages for create account, check email (link or 6-digit code),
+  sign in with password, sign in with an emailed code, forgot password, and
+  choose a new password; `/auth/confirm` for email links; a Next.js proxy that
+  refreshes the session and sends signed-out visitors to sign-in (with a
+  same-site-only return path); a second check in the workspace layout; an
+  account menu with sign out and sign out on all devices. Session cookies
+  are HttpOnly and SameSite=Lax. Local Supabase now requires email
+  confirmation, requires a recent sign-in to change a password, expires
+  email codes after 15 minutes, and uses TradeFast email templates that carry
+  both a link and a code. Emails go only to the local Mailpit inbox.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `scripts/e2e/web-auth.cjs` (Playwright, Chromium) against `next start`
+    and the local stack: 23 of 23 checks passed, covering sign-up with
+    errors, confirm by code and by link, unconfirmed sign-in, wrong and
+    right passwords, return to the requested page, a `//evil.example` return
+    path being ignored, neutral answers for unknown emails, password reset
+    end to end, a used reset link being refused, the password-changed email,
+    old password refused afterwards, cookie flags, and no page errors.
+  - axe-core in Chromium with contrast: 0 violations on 5 sign-in pages with
+    field errors showing, in light, dark and outdoor, at desktop and iPhone 13
+    sizes. No horizontal overflow.
+- Known gap: after "sign out on all devices", another device's access token
+  stays valid until it expires (up to 1 hour); its refresh token is revoked.
+  Step 7 (devices) adds a server-side session check.
+- Next: step 5, mobile sign-up and sign-in.
