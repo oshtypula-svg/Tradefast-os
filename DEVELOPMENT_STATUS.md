@@ -1,12 +1,13 @@
 # Development status
 
-Phases 00 and 01 merged. Phase 02 (authentication and company accounts) in
-progress: plan approved 2026-12-01, 9 steps. Phases 03 to 19 not started. No
-hosted infrastructure, paid services or real customer data exist.
+Phases 00 and 01 merged. Phase 02 (authentication and company accounts) is
+built: all 9 steps are in stacked PRs #10 to #18, waiting for the owner to
+merge. Phases 03 to 19 not started. No hosted infrastructure, paid services
+or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 8 of 9)
+- [ ] Phase 02: Authentication and company accounts (built, steps 1–9 in PRs #10–#18, awaiting merge)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -293,3 +294,36 @@ hosted infrastructure, paid services or real customer data exist.
   sheet and system-browser sign-in on a phone, native passkeys (not built:
   they need a hosted domain linked to the app).
 - Next: step 9, the security pass and wrap-up.
+
+### 2026-12-01: Phase 02 step 9, security pass and wrap-up
+
+- Scope: sign-ins in the audit log (every new session, passing two-step
+  sign-in, and through two Auth hooks, wrong passwords and wrong app codes);
+  security headers on every web page (no framing, nosniff, referrer policy,
+  Permissions-Policy, HSTS on https) and Secure session cookies in production
+  builds; a cross-company browser test on web and the mobile web build that
+  forges the company and then calls the API and Data API directly; an axe
+  sweep of every Phase 02 screen in light, dark and outdoor themes; one
+  command (`pnpm e2e`) for the API smoke test and every browser test.
+  Decision 0012 records the pass and the items left for before launch.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 75 of 75 (9 new: sign-ins, two-step passes and failed
+    attempts are audited; token refreshes are not; people cannot call the
+    hooks). Checked live as well: a wrong password through Supabase Auth
+    wrote `sign_in.failed`, and the right one wrote `session.created`.
+  - `pnpm db:rollback-test` and `supabase db lint --fail-on warning`: passed.
+  - `pnpm e2e`: API smoke 21, web headers 11, web sign-in 24, web companies
+    23, web security 29, other sign-in (off) 4, mobile sign-in 39,
+    cross-company 12, themes and accessibility 46: 209 of 209.
+  - `web-other-sign-in.cjs on`: 13 of 13 (step 8, run with the methods on).
+- Phase 02 done criteria from the plan: cross-company database tests on every
+  table, API token and membership tests, browser tests of sign-up, confirm,
+  sign-in, company setup, switching and sign-out on web and the mobile web
+  build, accessibility in light, dark and outdoor, and clean rollbacks: all
+  pass.
+- Not tested: native iOS and Android builds on devices (no Mac or Expo
+  account yet), real email delivery, real Apple and Google sign-in, outdoor
+  theme on mobile screens other than the style guide, a penetration test.
+- Next: owner review and merge of PRs #10 to #18, in order, then the Phase 03 plan
+  (permissions, onboarding, team invites) for approval.

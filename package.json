@@ -18,7 +18,8 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:rollback-test": "bash scripts/db-rollback-test.sh"
+    "db:rollback-test": "bash scripts/db-rollback-test.sh",
+    "e2e": "bash scripts/e2e/run-all.sh"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
