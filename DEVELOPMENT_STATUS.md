@@ -493,3 +493,28 @@ or real customer data exist.
   (Phase 12) and platform admin (Phase 18) workspaces.
 - Not tested: native iOS and Android builds.
 - Next: step 8, CSV import framework.
+
+### 2026-12-01: Phase 03 step 8, CSV import framework
+
+- Scope: import from a CSV file on web: choose the file, match columns
+  (matched by name automatically), preview every row with its problem,
+  import, and see what was skipped and why. The server checks every row
+  again and makes each record through the normal path; a retried import
+  runs once. Import history under Settings, Imports. Team invites are the
+  first kind. The onboarding import step is now shown on web and the phone.
+  Decision 0019.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 224 of 224 (15 new in imports.test.sql).
+  - API unit tests: 85 of 85 (6 new). Validation tests: 39 (10 new for
+    CSV reading, mapping and row checks). API client: 1 new test.
+  - `pnpm db:rollback-test` and `supabase db lint`: passed.
+  - `pnpm e2e`: all suites pass (340 checks), including a web import from
+    the onboarding step (column matching, preview problems, a required
+    column left out, import, skipped lines, history) and the phone's import
+    step.
+- Not built yet (kept in scope): importing from the phone; customer,
+  equipment and pricebook imports (Phases 04 and 05). Proposal recorded in
+  decision 0019: background runs for large imports, which needs approval.
+- Not tested: native iOS and Android builds.
+- Next: step 9, company settings and the Phase 03 security pass.

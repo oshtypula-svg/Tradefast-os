@@ -829,3 +829,44 @@ a.tf-account__item {
   font-size: var(--tf-font-size-lg);
   font-weight: 600;
 }
+
+/* Imports ------------------------------------------------------------------ */
+.tf-import {
+  display: grid;
+  gap: var(--tf-space-6);
+}
+.tf-import__step {
+  display: grid;
+  gap: var(--tf-space-3);
+}
+.tf-import__title {
+  margin: 0;
+  font-size: var(--tf-font-size-md);
+  font-weight: 600;
+}
+.tf-import__file {
+  min-height: 44px;
+  color: var(--tf-color-text);
+  font: inherit;
+}
+.tf-import__mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--tf-space-4);
+  align-items: start;
+}
+.tf-import__errors summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--tf-color-text);
+}
+.tf-import__errors ul,
+.tf-import__error-list {
+  margin: 0;
+  padding: var(--tf-space-3) var(--tf-space-4) var(--tf-space-3) var(--tf-space-8);
+  display: grid;
+  gap: var(--tf-space-1);
+  color: var(--tf-color-text);
+}

@@ -45,6 +45,9 @@ export default async function SettingsPage() {
               subtitle="Services, service area, contact details and units"
             />
           )}
+          {can(access, "data.import") && (
+            <ListRow href="/imports" title="Imports" subtitle="Bring in data from a CSV file" />
+          )}
           {can(access, "roles.manage") && (
             <ListRow href="/team/roles" title="Roles" subtitle="Company roles and permissions" />
           )}

@@ -45,9 +45,16 @@ export default async function TeamPage({
         title="Team"
         description={`${team.seats.used} of ${team.seats.limit} seats used. Subcontractors don't use a seat.`}
         actions={
-          <Link href="/team/roles" className="tf-btn tf-btn--secondary">
-            Roles
-          </Link>
+          <>
+            {can(access, "data.import") && can(access, "team.invite") && (
+              <Link href="/imports/new" className="tf-btn tf-btn--secondary">
+                Import from a file
+              </Link>
+            )}
+            <Link href="/team/roles" className="tf-btn tf-btn--secondary">
+              Roles
+            </Link>
+          </>
         }
       />
       <div className="tf-security">

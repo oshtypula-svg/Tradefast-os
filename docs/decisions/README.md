@@ -23,3 +23,4 @@ accepted; a later record supersedes it instead.
 | [0016](0016-custom-roles.md) | Custom roles | Accepted | 2026-12-01 |
 | [0017](0017-onboarding.md) | Company onboarding | Accepted | 2026-12-01 |
 | [0018](0018-workspaces-and-interface-modes.md) | Workspaces and interface modes | Accepted | 2026-12-01 |
+| [0019](0019-csv-import-framework.md) | CSV import framework | Accepted | 2026-12-01 |

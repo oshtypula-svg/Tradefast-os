@@ -5,6 +5,7 @@ export const STEP_ROUTES: Partial<Record<OnboardingStep, Href>> = {
   services: "/setup/services",
   workspace: "/setup/workspace",
   team: "/setup/team",
+  import: "/setup/import",
   settings: "/setup/settings",
 };
 

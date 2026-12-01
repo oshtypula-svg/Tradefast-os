@@ -10,6 +10,7 @@ import type { Principal } from "./auth";
 import type {
   CompanyProfile,
   CompanyRole,
+  ImportRun,
   InterfaceMode,
   OnboardingStatus,
   OnboardingStep,
@@ -18,6 +19,7 @@ import type {
 import type { MailMessage } from "./mail";
 import { inviteEmail } from "./mail";
 import type { TeamStore } from "./team";
+import { rowRequestKey, type ImportStore } from "./imports";
 import { supabaseCompanyStore, type CompanyStore } from "./companies";
 import { ApiError } from "./http";
 import { handleRequest, type Deps } from "./index";
@@ -38,6 +40,42 @@ const KEY = "33333333-3333-4333-8333-333333333333";
 const CASEY = "c0000000-0000-4000-8000-00000000000c";
 
 const interfaceModes = new Map<string, InterfaceMode>();
+const importRuns = new Map<string, ImportRun & { key: string }>();
+const fakeImports: ImportStore = {
+  start: async (_t, _c, input, key) => {
+    for (const run of importRuns.values()) {
+      if (run.key === key) return { ...run, existing: true };
+    }
+    const run = {
+      id: crypto.randomUUID(),
+      kind: input.kind,
+      fileName: input.fileName,
+      status: "running" as const,
+      totalRows: input.totalRows,
+      importedRows: 0,
+      failedRows: 0,
+      createdAt: "2026-12-01T00:00:00Z",
+      createdByName: "Avery",
+      errors: [],
+      key,
+    };
+    importRuns.set(run.id, run);
+    return { ...run, existing: false };
+  },
+  finish: async (_t, id, result) => {
+    const run = importRuns.get(id);
+    if (!run || run.status !== "running") throw new ApiError("import_not_found");
+    Object.assign(run, {
+      status: "completed",
+      importedRows: result.imported,
+      failedRows: result.failed,
+      errors: result.errors,
+    });
+    return run;
+  },
+  list: async () => [...importRuns.values()].map(({ errors: _e, ...r }) => r),
+  get: async (_t, _c, id) => importRuns.get(id) ?? null,
+};
 const subOf = (t: string): string =>
   (JSON.parse(atob(t.split(".")[1] ?? "")) as { sub: string }).sub;
 
@@ -307,6 +345,7 @@ beforeAll(async () => {
     companies: fakeCompanies(),
     sessions: fakeSessions,
     team: fakeTeam,
+    imports: fakeImports,
     mailer: { send: async (m) => (sentMail.push(m), true) },
     appUrl: "http://localhost:3000",
     allowedOrigins: ["http://localhost:3000"],
@@ -1262,5 +1301,114 @@ describe("workspace and interface mode", () => {
     expect(bad.status).toBe(422);
     const other = await call("GET", { ...(await as(BLAIR)), "x-company-id": SOUTH });
     expect(other.status).toBe(404);
+  });
+});
+
+describe("CSV imports", () => {
+  const owner = async (key?: string) => ({
+    authorization: `Bearer ${await token({ aal: "aal2" })}`,
+    "x-company-id": NORTH,
+    "content-type": "application/json",
+    ...(key ? { "idempotency-key": key } : {}),
+  });
+  const post = async (body: unknown, key?: string, h?: Record<string, string>) =>
+    handleRequest(
+      new Request("http://localhost/v1/imports", {
+        method: "POST",
+        headers: h ?? (await owner(key)),
+        body: JSON.stringify(body),
+      }),
+      deps,
+    );
+  type Body = { import: ImportRun };
+  const RUN = "44444444-4444-4444-8444-444444444444";
+  const rows = [
+    { email: "imp-one@example.test", role: "Technician" },
+    { email: "not an email", role: "Technician" },
+    { email: "imp-two@example.test", role: "Owner" },
+    { email: "imp-one@example.test", role: "Dispatcher" },
+    { email: "imp-three@example.test", role: "dispatcher" },
+  ];
+
+  it("checks every row again, imports the good ones and records the rest", async () => {
+    const before = invites.size;
+    const mailBefore = sentMail.length;
+    const res = await post({ kind: "team_invites", fileName: "team.csv", rows }, RUN);
+    expect(res.status).toBe(201);
+    const run = ((await res.json()) as Body).import;
+    expect(run).toMatchObject({
+      status: "completed",
+      totalRows: 5,
+      importedRows: 2,
+      failedRows: 3,
+    });
+    expect(run.errors).toEqual([
+      { line: 3, message: "Enter a valid email address" },
+      { line: 4, message: '"Owner" isn\'t a role here' },
+      { line: 5, message: "This email is listed twice" },
+    ]);
+    expect(invites.size).toBe(before + 2);
+    expect(sentMail.length).toBe(mailBefore + 2);
+  });
+
+  it("returns the same run on a retry without inviting again", async () => {
+    const before = invites.size;
+    const res = await post({ kind: "team_invites", fileName: "team.csv", rows }, RUN);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Body).import.importedRows).toBe(2);
+    expect(invites.size).toBe(before);
+  });
+
+  it("gives each row its own stable key", async () => {
+    expect(await rowRequestKey(RUN, 2)).toBe(await rowRequestKey(RUN, 2));
+    expect(await rowRequestKey(RUN, 2)).not.toBe(await rowRequestKey(RUN, 3));
+    expect(await rowRequestKey(RUN, 2)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]/);
+  });
+
+  it("says why a row the database refuses wasn't imported", async () => {
+    const res = await post(
+      { kind: "team_invites", fileName: "again.csv", rows: [rows[0]] },
+      "55555555-5555-4555-8555-555555555555",
+    );
+    const run = ((await res.json()) as Body).import;
+    expect(run.errors).toEqual([{ line: 2, message: "Already has an open invite" }]);
+  });
+
+  it("needs a key, valid input, a size limit and permission", async () => {
+    expect((await post({ kind: "team_invites", fileName: "t.csv", rows })).status).toBe(400);
+    expect((await post({ kind: "customers", fileName: "t.csv", rows }, RUN)).status).toBe(422);
+    const many = Array.from({ length: 101 }, (_, i) => ({
+      email: `m${i}@x.test`,
+      role: "Technician",
+    }));
+    const big = await post({ kind: "team_invites", fileName: "t.csv", rows: many }, RUN);
+    expect(big.status).toBe(422);
+    const tech = await post({ kind: "team_invites", fileName: "t.csv", rows }, RUN, {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
+      "x-company-id": NORTH,
+      "content-type": "application/json",
+      "idempotency-key": RUN,
+    });
+    expect(tech.status).toBe(403);
+  });
+
+  it("lists runs and opens one", async () => {
+    const list = await handleRequest(
+      new Request("http://localhost/v1/imports", { headers: await owner() }),
+      deps,
+    );
+    const runs = ((await list.json()) as { imports: ImportRun[] }).imports;
+    expect(runs.length).toBeGreaterThanOrEqual(2);
+    expect(runs[0]?.errors).toBeUndefined();
+    const one = await handleRequest(
+      new Request(`http://localhost/v1/imports/${runs[0]?.id}`, { headers: await owner() }),
+      deps,
+    );
+    expect(((await one.json()) as Body).import.errors).toBeDefined();
+    const missing = await handleRequest(
+      new Request("http://localhost/v1/imports/not-a-uuid", { headers: await owner() }),
+      deps,
+    );
+    expect(missing.status).toBe(404);
   });
 });

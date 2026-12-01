@@ -51,7 +51,7 @@ describe("extra sign-in methods", () => {
 describe("onboarding order", () => {
   it("finds the next step still to do, wrapping round", () => {
     expect(nextOnboardingStep({ company: "done" })).toBe("services");
-    expect(nextOnboardingStep({ company: "done", services: "skipped" }, "team")).toBe("settings");
+    expect(nextOnboardingStep({ company: "done", services: "skipped" }, "team")).toBe("import");
     expect(
       nextOnboardingStep({ company: "done", team: "done", settings: "done" }, "settings"),
     ).toBe("services");
@@ -64,6 +64,16 @@ describe("onboarding order", () => {
         services: "done",
         workspace: "done",
         team: "skipped",
+        settings: "done",
+      }),
+    ).toBe("import");
+    expect(
+      nextOnboardingStep({
+        company: "done",
+        services: "done",
+        workspace: "done",
+        team: "skipped",
+        import: "skipped",
         settings: "done",
       }),
     ).toBeNull();

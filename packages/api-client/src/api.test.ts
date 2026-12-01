@@ -153,4 +153,21 @@ describe("API client", () => {
     expect(calls[1]?.[1].method).toBe("PUT");
     expect(JSON.parse(calls[1]?.[1].body as string)).toEqual({ mode: null });
   });
+
+  it("posts an import with its key and opens a run", async () => {
+    const run = { id: "r1", importedRows: 1 };
+    const fetchMock = vi.fn(async () => Response.json({ import: run }, { status: 201 }));
+    const { api } = client(fetchMock as unknown as typeof fetch);
+    const input = {
+      kind: "team_invites" as const,
+      fileName: "t.csv",
+      rows: [{ email: "a@x.test" }],
+    };
+    expect(await api.createImport(NORTH, input, "key-9")).toEqual(run);
+    await api.importRun(NORTH, "r1");
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]?.[0]).toBe("http://api/v1/imports");
+    expect((calls[0]?.[1].headers as Record<string, string>)["idempotency-key"]).toBe("key-9");
+    expect(calls[1]?.[0]).toBe("http://api/v1/imports/r1");
+  });
 });
