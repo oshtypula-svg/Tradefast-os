@@ -6,7 +6,7 @@ import {
   type TwoStepStatus,
 } from "@tradefast/api-client";
 import type { EffectivePermissions } from "@tradefast/permissions";
-import type { Membership } from "@tradefast/types";
+import type { Membership, WorkspacePreferences } from "@tradefast/types";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { apiBaseUrl, pickCompany, siteUrl } from "./env";
@@ -83,4 +83,9 @@ export async function rememberCompany(companyId: string): Promise<void> {
  */
 export const getAccess = cache(async (companyId: string): Promise<EffectivePermissions> =>
   (await serverApi()).permissions(companyId),
+);
+
+/** The person's workspace and interface mode in the company in use, once per request. */
+export const getPreferences = cache(async (companyId: string): Promise<WorkspacePreferences> =>
+  (await serverApi()).workspace(companyId),
 );

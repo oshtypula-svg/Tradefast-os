@@ -22,3 +22,4 @@ accepted; a later record supersedes it instead.
 | [0015](0015-team-management.md) | Managing the team: roles, status and per-person permissions | Accepted | 2026-12-01 |
 | [0016](0016-custom-roles.md) | Custom roles | Accepted | 2026-12-01 |
 | [0017](0017-onboarding.md) | Company onboarding | Accepted | 2026-12-01 |
+| [0018](0018-workspaces-and-interface-modes.md) | Workspaces and interface modes | Accepted | 2026-12-01 |

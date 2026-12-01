@@ -10,10 +10,17 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Membership } from "@tradefast/types";
+import { QUICK_CREATE_RULES, quickCreateItems, visibleSections } from "@tradefast/permissions";
+import {
+  INTERFACE_MODE_LABELS,
+  type Membership,
+  type WorkspacePreferences,
+} from "@tradefast/types";
 import { AccountMenu } from "./AccountMenu";
 import { CompanySwitcher } from "./CompanySwitcher";
-import { allSections, navGroups } from "./nav";
+import { navGroups } from "./nav";
+import { usePermissions } from "./PermissionsProvider";
+import { QUICK_CREATE_HREFS, QuickCreate } from "./QuickCreate";
 
 const COLLAPSED_KEY = "tf.sidebar.collapsed";
 
@@ -37,12 +44,16 @@ export function WorkspaceShell({
   user,
   memberships,
   current,
+  preferences,
 }: {
   children: ReactNode;
   user: { name: string; email: string };
   memberships: Membership[];
   current: Membership;
+  preferences: WorkspacePreferences;
 }) {
+  const { access } = usePermissions();
+  const { workspace, mode } = preferences;
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -68,29 +79,72 @@ export function WorkspaceShell({
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   useCommandPaletteShortcut(openPalette);
 
-  const nav = useMemo(
-    () =>
-      navGroups.map((g) => ({
-        ...(g.label ? { label: g.label } : {}),
-        items: g.sections.map((s) => ({ href: s.href, label: s.label, icon: s.icon })),
-      })),
-    [],
+  // Only areas the person's permissions open, and in Simple mode only the
+  // essentials for their workspace. The server still checks every page.
+  const permissions = access?.permissions;
+  const groups = useMemo(() => {
+    const shown = new Set(visibleSections(permissions, workspace, mode));
+    return navGroups
+      .map((g) => ({
+        ...g,
+        sections: g.sections
+          .filter((s) => shown.has(s.key))
+          // Field workers start from their own work, not a business dashboard.
+          .map((s) =>
+            s.key === "dashboard" && workspace === "field" ? { ...s, label: "My work" } : s,
+          ),
+      }))
+      .filter((g) => g.sections.length > 0);
+  }, [permissions, workspace, mode]);
+
+  const nav = useMemo(() => {
+    const toItems = (sections: (typeof groups)[number]["sections"]) =>
+      sections.map((s) => ({ href: s.href, label: s.label, icon: s.icon }));
+    // Simple mode is one short list; group headings only add noise.
+    if (mode === "simple") return [{ items: toItems(groups.flatMap((g) => g.sections)) }];
+    return groups.map((g) => ({
+      ...(g.label ? { label: g.label } : {}),
+      items: toItems(g.sections),
+    }));
+  }, [groups, mode]);
+
+  const creates = useMemo(
+    () => quickCreateItems(permissions, workspace, mode),
+    [permissions, workspace, mode],
   );
 
-  const commands: Command[] = useMemo(
-    () =>
-      allSections.map((s) => ({
+  const commands: Command[] = useMemo(() => {
+    const goTo: Command[] = groups
+      .flatMap((g) => g.sections)
+      .map((s) => ({
         id: s.href,
         label: s.label,
         icon: s.icon,
         group: "Go to",
         ...(s.keywords ? { keywords: s.keywords } : {}),
-      })),
-    [],
-  );
+      }));
+    const create: Command[] = creates.map((key) => ({
+      id: `${QUICK_CREATE_HREFS[key]}?create=${key}`,
+      label: QUICK_CREATE_RULES[key].label,
+      group: "Create",
+      keywords: ["new", "add", key],
+    }));
+    const modes: Command[] =
+      mode === "advanced"
+        ? [
+            {
+              id: "/settings#interface-mode",
+              label: `Interface mode: ${INTERFACE_MODE_LABELS[mode]}`,
+              group: "Settings",
+              keywords: ["simple", "professional", "advanced", "density"],
+            },
+          ]
+        : [];
+    return [...goTo, ...create, ...modes];
+  }, [groups, creates, mode]);
 
   return (
-    <>
+    <div className="tf-mode" data-interface-mode={mode} data-workspace={workspace}>
       <AppShell
         brand={<Wordmark />}
         brandCompact={<Wordmark compact />}
@@ -106,6 +160,7 @@ export function WorkspaceShell({
               <span>Search or jump to</span>
               <kbd aria-hidden>Ctrl K</kbd>
             </button>
+            <QuickCreate items={creates} />
             <CompanySwitcher memberships={memberships} current={current} />
             <span style={{ marginInlineStart: "auto" }}>
               <AccountMenu name={user.name} email={user.email} />
@@ -121,6 +176,6 @@ export function WorkspaceShell({
         commands={commands}
         onSelect={(c) => router.push(c.id)}
       />
-    </>
+    </div>
   );
 }

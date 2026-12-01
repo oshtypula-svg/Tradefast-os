@@ -170,7 +170,7 @@ async function axe(p, name) {
     await p.getByText("Enter your app code").waitFor({ timeout: 15000 });
     await p.getByLabel("6-digit code", { exact: true }).fill(await freshCode(secret));
     await p.getByRole("button", { name: "Confirm" }).click();
-    await p.getByText("Current job").first().waitFor({ timeout: 15000 });
+    await p.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
     ok("the passkey signs in to the mobile app too, then the app code", true);
     await p.goto(BASE + "/");
 

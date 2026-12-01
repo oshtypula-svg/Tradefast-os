@@ -3,19 +3,25 @@
  * verified Supabase access token. Company routes also need X-Company-Id, and
  * the server confirms membership before anything else runs.
  */
-import type { EffectivePermissions } from "@tradefast/permissions";
+import {
+  defaultInterfaceMode,
+  workspaceForRole,
+  type EffectivePermissions,
+} from "@tradefast/permissions";
 import {
   COMPANY_ROLE_LABELS,
   ONBOARDING_STEPS,
   requiresMfa,
   type OnboardingStep,
   type TeamInvite,
+  type WorkspacePreferences,
 } from "@tradefast/types";
 import {
   companyProfileInput,
   companyServicesInput,
   companySettingsInput,
   onboardingStepInput,
+  interfaceModeInput,
   createCompanyInput,
   fieldErrors,
   inviteInput,
@@ -449,6 +455,22 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       return json({ companyId }, ctx.requestId);
     },
   },
+  // The caller's workspace (from their role) and their own interface mode.
+  // Everyone in the company may read and set their own; nothing here grants
+  // access, which stays with their permissions.
+  "/v1/workspace": {
+    GET: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      const mode = await ctx.deps.memberships.interfaceMode(token, membership.companyId);
+      return json({ workspace: workspacePreferences(access, mode) }, ctx.requestId);
+    },
+    PUT: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      const { mode } = await parseBody(ctx, interfaceModeInput);
+      await ctx.deps.memberships.setInterfaceMode(token, membership.companyId, mode);
+      return json({ workspace: workspacePreferences(access, mode) }, ctx.requestId);
+    },
+  },
   // What the caller may do in the company named in X-Company-Id.
   "/v1/permissions": {
     GET: async (ctx) => {
@@ -457,6 +479,21 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
     },
   },
 };
+
+function workspacePreferences(
+  access: EffectivePermissions,
+  chosen: WorkspacePreferences["mode"] | null,
+): WorkspacePreferences {
+  // A custom role keeps the built-in role it was made from, so access.role
+  // decides the workspace for everyone.
+  const defaultMode = defaultInterfaceMode(access.role);
+  return {
+    workspace: workspaceForRole(access.role),
+    mode: chosen ?? defaultMode,
+    defaultMode,
+    chosen: chosen !== null,
+  };
+}
 
 /** Exact paths first, then patterns with one :param segment. */
 function isOnboardingStep(value: string): value is OnboardingStep {

@@ -177,6 +177,25 @@ const MOBILE = "http://localhost:8082";
     "installers don't get the team screen",
     (await m.getByRole("button", { name: /^Team/ }).filter({ visible: true }).count()) === 0,
   );
+  // Field workspace on the phone: Simple mode keeps More short.
+  const modeRow = m.getByRole("button", { name: /^Interface mode/ }).filter({ visible: true });
+  ok("an installer starts in Simple mode", (await modeRow.innerText()).includes("Simple"));
+  ok(
+    "Simple keeps More to the essentials",
+    (await m.getByText("Style guide").filter({ visible: true }).count()) === 0,
+  );
+  await modeRow.click();
+  await m.getByRole("radio", { name: "Professional" }).filter({ visible: true }).click();
+  await m.getByRole("button", { name: "Save", exact: true }).filter({ visible: true }).click();
+  await m.getByText("Saved.").filter({ visible: true }).waitFor();
+  ok("they can choose their own mode on the phone", true);
+  await axeM("mobile interface mode");
+  await m
+    .getByRole("radio", { name: /My role's default/ })
+    .filter({ visible: true })
+    .click();
+  await m.getByRole("button", { name: "Save", exact: true }).filter({ visible: true }).click();
+  await m.getByText("Saved.").filter({ visible: true }).waitFor();
   await m.goto(`${MOBILE}/team`);
   await m
     .getByText("The team list is for managers")
@@ -252,6 +271,11 @@ const MOBILE = "http://localhost:8082";
   const card = m.getByTestId("onboarding-card").filter({ visible: true });
   await card.waitFor({ timeout: 15000 });
   ok("a general manager sees the setup card on the phone", true);
+  ok(
+    "a general manager's phone home is the business at a glance",
+    (await m.getByText("Your business today").filter({ visible: true }).count()) === 1,
+  );
+  await m.screenshot({ path: `${shots}/mobile-home-overview.png` });
   await card.getByText("Contact details and units").click();
   await m.getByText("How customers reach you").filter({ visible: true }).first().waitFor();
   await field("Business phone").fill("call us");
@@ -273,6 +297,14 @@ const MOBILE = "http://localhost:8082";
     .waitFor({ timeout: 15000 });
   ok("saving opens the next step", true);
   await m.getByRole("button", { name: "Skip for now" }).filter({ visible: true }).click();
+  await m
+    .getByText("Choose how much TradeFast shows you")
+    .filter({ visible: true })
+    .first()
+    .waitFor();
+  ok("the workspace step comes next", true);
+  await m.getByRole("radio", { name: "Advanced" }).filter({ visible: true }).click();
+  await m.getByRole("button", { name: "Save and continue" }).filter({ visible: true }).click();
   await m.getByRole("button", { name: "Open the team screen" }).filter({ visible: true }).waitFor();
   await m.getByRole("button", { name: "Continue" }).filter({ visible: true }).click();
   await m.waitForTimeout(800);
@@ -281,7 +313,7 @@ const MOBILE = "http://localhost:8082";
   ok(
     "the card follows along",
     (await card.getByText("Skipped", { exact: true }).count()) === 1 &&
-      (await card.getByText("Done", { exact: true }).count()) === 3,
+      (await card.getByText("Done", { exact: true }).count()) === 4,
   );
 
   ok("no page errors", errors.length === 0, errors.join(" | "));

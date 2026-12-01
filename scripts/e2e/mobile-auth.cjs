@@ -152,8 +152,8 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await axe("recovery codes");
   await p.screenshot({ path: `${process.argv[2]}/mobile-recovery-codes.png` });
   await p.getByRole("button", { name: "I saved my codes, continue" }).click();
-  await p.getByText("Current job").waitFor({ timeout: 15000 });
-  ok("creating the company and turning on two-step opens My Work", true);
+  await p.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
+  ok("creating the company and turning on two-step opens the home screen", true);
 
   await p
     .getByRole("tab", { name: /More/ })
@@ -216,7 +216,7 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await field("Company name").fill("Riley North");
   await p.getByRole("checkbox", { name: "Commercial" }).filter({ visible: true }).click();
   await p.getByRole("button", { name: "Create company" }).filter({ visible: true }).click();
-  await p.getByText("Current job").filter({ visible: true }).first().waitFor({ timeout: 15000 });
+  await p.getByTestId("home-screen").filter({ visible: true }).first().waitFor({ timeout: 15000 });
   await p
     .getByRole("tab", { name: /More/ })
     .or(p.getByRole("link", { name: /More/ }))
@@ -270,10 +270,10 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   ok("right password asks for the app code", true);
   await axe("two-step verify");
   await passTwoStep();
-  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  await p.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
   ok("right password and app code sign in", true);
   await p.reload();
-  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  await p.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
   ok("session survives a reload", true);
 
   // Sign out, then reset with a code
@@ -290,7 +290,7 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await axe("reset password");
   await p.getByRole("button", { name: "Save new password" }).click();
   await passTwoStep();
-  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  await p.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
   // The new password works on its own (and the old one doesn't).
   await signOut();
   await field("Email").fill(email);
@@ -300,7 +300,7 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await field("Password").fill("mobile password 456");
   await p.getByRole("button", { name: "Sign in" }).click();
   await passTwoStep();
-  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  await p.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
   ok("reset by code signs in with the new password", true);
 
   // Lost phone: password, then a recovery code, then a new app.
@@ -326,8 +326,8 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
   await p.getByTestId("recovery-codes").waitFor({ timeout: 15000 });
   await p.getByRole("button", { name: "I saved my codes, continue" }).click();
-  await p.getByText("Current job").waitFor({ timeout: 15000 });
-  ok("after a new app and new codes, My Work opens", true);
+  await p.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
+  ok("after a new app and new codes, the home screen opens", true);
 
   // Code sign-in for an unknown email
   await signOut();

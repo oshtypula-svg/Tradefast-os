@@ -3,6 +3,7 @@ import { router, type Href } from "expo-router";
 
 export const STEP_ROUTES: Partial<Record<OnboardingStep, Href>> = {
   services: "/setup/services",
+  workspace: "/setup/workspace",
   team: "/setup/team",
   settings: "/setup/settings",
 };

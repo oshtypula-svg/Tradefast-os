@@ -20,9 +20,12 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import type { SectionKey } from "@tradefast/permissions";
 import type { ReactNode } from "react";
 
 export interface Section {
+  /** Which area this is, for the shared permission and mode rules. */
+  key: SectionKey;
   href: string;
   label: string;
   icon: ReactNode;
@@ -44,8 +47,9 @@ const i = (Icon: LucideIcon) => <Icon size={18} strokeWidth={2} />;
 export const navGroups: SectionGroup[] = [
   {
     sections: [
-      { href: "/", label: "Dashboard", icon: i(LayoutDashboard), phase: 1 },
+      { key: "dashboard", href: "/", label: "Dashboard", icon: i(LayoutDashboard), phase: 1 },
       {
+        key: "ai_manager",
         href: "/ai-manager",
         label: "AI manager",
         icon: i(Sparkles),
@@ -58,6 +62,7 @@ export const navGroups: SectionGroup[] = [
     label: "Work",
     sections: [
       {
+        key: "schedule",
         href: "/schedule",
         label: "Schedule",
         icon: i(CalendarDays),
@@ -65,6 +70,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["calendar"],
       },
       {
+        key: "dispatch",
         href: "/dispatch",
         label: "Dispatch",
         icon: i(Truck),
@@ -72,6 +78,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["map", "board"],
       },
       {
+        key: "jobs",
         href: "/jobs",
         label: "Jobs",
         icon: i(ClipboardList),
@@ -79,6 +86,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["work orders", "service"],
       },
       {
+        key: "projects",
         href: "/projects",
         label: "Projects",
         icon: i(HardHat),
@@ -91,6 +99,7 @@ export const navGroups: SectionGroup[] = [
     label: "Sales",
     sections: [
       {
+        key: "customers",
         href: "/customers",
         label: "Customers",
         icon: i(Users),
@@ -98,6 +107,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["crm", "accounts", "leads"],
       },
       {
+        key: "estimates",
         href: "/estimates",
         label: "Estimates",
         icon: i(FileText),
@@ -105,6 +115,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["quotes", "proposals", "pricebook"],
       },
       {
+        key: "invoices",
         href: "/invoices",
         label: "Invoices",
         icon: i(Receipt),
@@ -112,6 +123,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["payments", "billing"],
       },
       {
+        key: "memberships",
         href: "/memberships",
         label: "Memberships",
         icon: i(Repeat),
@@ -124,6 +136,7 @@ export const navGroups: SectionGroup[] = [
     label: "Operations",
     sections: [
       {
+        key: "inventory",
         href: "/inventory",
         label: "Inventory",
         icon: i(Boxes),
@@ -131,6 +144,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["stock", "truck stock"],
       },
       {
+        key: "purchasing",
         href: "/purchasing",
         label: "Purchasing",
         icon: i(ShoppingCart),
@@ -138,6 +152,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["purchase orders", "suppliers"],
       },
       {
+        key: "team",
         href: "/team",
         label: "Team",
         icon: i(UsersRound),
@@ -152,6 +167,7 @@ export const navGroups: SectionGroup[] = [
     label: "Business",
     sections: [
       {
+        key: "financials",
         href: "/financials",
         label: "Financials",
         icon: i(Wallet),
@@ -159,6 +175,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["profit", "cash", "reports"],
       },
       {
+        key: "job_costing",
         href: "/job-costing",
         label: "Job costing",
         icon: i(Briefcase),
@@ -166,6 +183,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["margin", "costs"],
       },
       {
+        key: "marketing",
         href: "/marketing",
         label: "Marketing",
         icon: i(Megaphone),
@@ -173,6 +191,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["seo", "reviews", "social"],
       },
       {
+        key: "engineering",
         href: "/engineering",
         label: "Engineering",
         icon: i(Calculator),
@@ -180,6 +199,7 @@ export const navGroups: SectionGroup[] = [
         keywords: ["load calc", "duct", "calculators"],
       },
       {
+        key: "assistant",
         href: "/assistant",
         label: "HVAC assistant",
         icon: i(Bot),
@@ -191,11 +211,13 @@ export const navGroups: SectionGroup[] = [
   {
     sections: [
       {
+        key: "settings",
         href: "/settings",
         label: "Settings",
         icon: i(Settings),
         phase: 3,
-        keywords: ["company", "roles", "theme"],
+        ready: true,
+        keywords: ["company", "roles", "theme", "interface mode", "simple", "advanced"],
       },
     ],
   },

@@ -12,6 +12,8 @@ import type {
   SentInvite,
   SessionInfo,
   TeamOverview,
+  InterfaceMode,
+  WorkspacePreferences,
 } from "@tradefast/types";
 import type {
   CompanyProfileInput,
@@ -126,6 +128,10 @@ export interface ApiClient {
     step: Exclude<OnboardingStep, "company">,
     status: OnboardingStatus | null,
   ): Promise<Onboarding>;
+  /** The caller's workspace and interface mode in the company. */
+  workspace(companyId: string): Promise<WorkspacePreferences>;
+  /** Sets the caller's own interface mode; null goes back to their role's default. */
+  setInterfaceMode(companyId: string, mode: InterfaceMode | null): Promise<WorkspacePreferences>;
 }
 
 interface RequestOptions {
@@ -299,5 +305,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           body: { status },
         })
       ).onboarding,
+    workspace: async (companyId) =>
+      (await request<{ workspace: WorkspacePreferences }>("/v1/workspace", { companyId }))
+        .workspace,
+    setInterfaceMode: async (companyId, mode) =>
+      (
+        await request<{ workspace: WorkspacePreferences }>("/v1/workspace", {
+          method: "PUT",
+          companyId,
+          body: { mode },
+        })
+      ).workspace,
   };
 }

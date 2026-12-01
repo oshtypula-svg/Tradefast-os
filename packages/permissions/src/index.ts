@@ -15,6 +15,7 @@ import {
 } from "./catalog";
 
 export * from "./catalog";
+export * from "./workspaces";
 
 export const PERMISSIONS_PACKAGE = "@tradefast/permissions" as const;
 

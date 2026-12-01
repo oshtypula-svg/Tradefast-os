@@ -105,10 +105,10 @@ async function owner(b, name, company) {
   await m.getByText("Enter your app code").waitFor({ timeout: 15000 });
   await field("6-digit code").fill(await freshCode(alpha.secret));
   await m.getByRole("button", { name: "Confirm" }).click();
-  await m.getByText("Current job").first().waitFor({ timeout: 15000 });
+  await m.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
   await m.evaluate((id) => localStorage.setItem("tf.setting.company", id), bravo.companyId);
   await m.reload();
-  await m.getByText("Current job").first().waitFor({ timeout: 15000 });
+  await m.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
   await m
     .getByRole("tab", { name: /More/ })
     .or(m.getByRole("link", { name: /More/ }))

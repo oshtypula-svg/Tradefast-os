@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import "../../screens.css";
 import { requiresMfa } from "@tradefast/types";
-import { getAccess, getTwoStep, getWorkspace } from "../../lib/workspace";
+import { getAccess, getPreferences, getTwoStep, getWorkspace } from "../../lib/workspace";
 import { PermissionsProvider } from "../../PermissionsProvider";
 import { WorkspaceShell } from "../../WorkspaceShell";
 
@@ -19,13 +19,17 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     redirect("/two-step");
   }
   const { user, memberships, current } = workspace;
-  const access = await getAccess(current.companyId);
+  const [access, preferences] = await Promise.all([
+    getAccess(current.companyId),
+    getPreferences(current.companyId),
+  ]);
   return (
     <PermissionsProvider access={access}>
       <WorkspaceShell
         user={{ name: user.displayName || user.email, email: user.email }}
         memberships={memberships}
         current={current}
+        preferences={preferences}
       >
         {children}
       </WorkspaceShell>
