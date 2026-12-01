@@ -96,3 +96,63 @@ describe("flows", () => {
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 });
+
+describe("two-step sign-in", () => {
+  it("maps wrong app codes and missing two-step sign-in", () => {
+    expect(authErrorCode(new AuthApiError("x", 422, "mfa_verification_failed"))).toBe(
+      "code_invalid",
+    );
+    expect(authErrorCode(new AuthApiError("x", 403, "insufficient_aal"))).toBe("two_step_needed");
+  });
+
+  it("reports the level and only verified apps", async () => {
+    const mfa = {
+      getAuthenticatorAssuranceLevel: vi.fn(async () => ({
+        data: { currentLevel: "aal1", nextLevel: "aal2" },
+        error: null,
+      })),
+      listFactors: vi.fn(async () => ({
+        data: {
+          totp: [
+            { id: "f1", status: "verified", friendly_name: "Phone", created_at: "2026-12-01" },
+            { id: "f2", status: "unverified", friendly_name: "Old", created_at: "2026-12-01" },
+          ],
+        },
+        error: null,
+      })),
+    };
+    const { supabase } = fakeSupabase({ mfa });
+    const status = await createAuthFlows(supabase, urls).twoStepStatus();
+    expect(status).toEqual({
+      level: "aal1",
+      enabled: true,
+      factors: [{ id: "f1", name: "Phone", createdAt: "2026-12-01" }],
+    });
+  });
+
+  it("clears an abandoned setup before starting a new one", async () => {
+    const mfa = {
+      listFactors: vi.fn(async () => ({
+        data: { all: [{ id: "old", status: "unverified" }] },
+        error: null,
+      })),
+      unenroll: vi.fn(async () => ({ data: {}, error: null })),
+      enroll: vi.fn(async () => ({
+        data: {
+          id: "new",
+          totp: { qr_code: "data:image/svg+xml;x", secret: "S", uri: "otpauth://x" },
+        },
+        error: null,
+      })),
+    };
+    const { supabase } = fakeSupabase({ mfa });
+    const setup = await createAuthFlows(supabase, urls).startTwoStepSetup();
+    expect(mfa.unenroll).toHaveBeenCalledWith({ factorId: "old" });
+    expect(setup).toEqual({
+      factorId: "new",
+      qrCode: "data:image/svg+xml;x",
+      secret: "S",
+      uri: "otpauth://x",
+    });
+  });
+});

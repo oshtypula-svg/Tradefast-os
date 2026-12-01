@@ -3,6 +3,7 @@
 // and Playwright with Chromium. Run: node scripts/e2e/web-auth.cjs <screenshot-dir>
 // Reads emails from the local Mailpit inbox. Creates fictional accounts.
 const { chromium } = require("playwright");
+const { totp } = require("./totp.cjs");
 const MAIL = "http://127.0.0.1:54324";
 const BASE = "http://127.0.0.1:3000";
 async function latestMail(to, subjectPart) {
@@ -16,14 +17,39 @@ async function latestMail(to, subjectPart) {
   }
   throw new Error("no mail " + subjectPart);
 }
-// New accounts set up a company before reaching the workspace.
+// Codes already used, so a test never sends the same code twice.
+const used = new Set();
+async function freshCode(secret) {
+  for (;;) {
+    const code = totp(secret);
+    if (!used.has(secret + code)) {
+      used.add(secret + code);
+      return code;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
+// New accounts set up a company, then (as owners) turn on two-step sign-in.
 async function setupCompany(p, name) {
   await p.waitForURL(/\/setup\/company/);
   await p.locator("input[name=name]").fill(name);
   await p.getByLabel("Commercial").check();
   await p.locator("select[name=timeZone]").selectOption("America/Chicago");
   await p.getByRole("button", { name: "Create company" }).click();
+  await p.waitForURL(/\/two-step/);
+  const secret = await p.getByTestId("totp-secret").innerText();
+  await p.getByLabel("6-digit code").fill(await freshCode(secret));
+  await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
   await p.waitForURL(BASE + "/");
+  return secret;
+}
+
+// After a password sign-in, enter the authenticator code.
+async function passTwoStep(p, secret) {
+  await p.waitForURL(/\/two-step/);
+  await p.getByLabel("6-digit code").fill(await freshCode(secret));
+  await p.getByRole("button", { name: "Confirm" }).click();
 }
 const results = [];
 const ok = (name, cond, extra = "") => {
@@ -63,7 +89,7 @@ const ok = (name, cond, extra = "") => {
   await p.getByRole("button", { name: "Sign in" }).click();
   await p.waitForURL(/\/setup\/company/);
   ok("code confirms, signs in and opens company setup", true);
-  await setupCompany(p, "Stone Mechanical");
+  const secret = await setupCompany(p, "Stone Mechanical");
   ok(
     "after setup the workspace opens",
     (await p
@@ -101,6 +127,7 @@ const ok = (name, cond, extra = "") => {
   // Right password returns to the deep link
   await p.getByLabel("Password").fill(pw);
   await p.getByRole("button", { name: "Sign in" }).click();
+  await passTwoStep(p, secret);
   await p.waitForURL(BASE + "/estimates/sample");
   ok("sign-in returns to the page asked for", true);
 
@@ -112,7 +139,8 @@ const ok = (name, cond, extra = "") => {
   await p.getByLabel("Email").fill(email);
   await p.getByLabel("Password").fill(pw);
   await p.getByRole("button", { name: "Sign in" }).click();
-  await p.waitForURL((u) => !u.toString().includes("sign-in"));
+  await passTwoStep(p, secret);
+  await p.waitForURL((u) => !u.toString().includes("two-step"));
   ok("next=//evil.example is ignored", p.url() === BASE + "/", p.url());
   await p.locator("summary.tf-account__trigger").click();
   await p.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -136,8 +164,9 @@ const ok = (name, cond, extra = "") => {
   const rec = await latestMail(email, "Reset");
   const link = /href="([^"]*type=recovery)"/.exec(rec.HTML)[1].replace(/&amp;/g, "&");
   await p.goto(link);
+  await passTwoStep(p, secret);
   await p.waitForURL(/reset-password/);
-  ok("reset link opens the new-password page", true);
+  ok("reset link asks for the app code, then opens the new-password page", true);
   await p.locator("input[name=password]").fill("second password 456");
   await p.locator("input[name=confirm]").fill("second password 999");
   await p.getByRole("button", { name: "Save new password" }).click();
@@ -174,6 +203,7 @@ const ok = (name, cond, extra = "") => {
   ok("old password no longer works", true);
   await p.getByLabel("Password").fill("second password 456");
   await p.getByRole("button", { name: "Sign in" }).click();
+  await passTwoStep(p, secret);
   await p.waitForURL(BASE + "/");
   ok("new password works", true);
 
@@ -184,6 +214,7 @@ const ok = (name, cond, extra = "") => {
   await p3.getByLabel("Email").fill(email);
   await p3.getByLabel("Password").fill("second password 456");
   await p3.getByRole("button", { name: "Sign in" }).click();
+  await passTwoStep(p3, secret);
   await p3.waitForURL(BASE + "/");
 
   // Session cookie flags (checked while signed in)
@@ -198,11 +229,9 @@ const ok = (name, cond, extra = "") => {
   await p.locator("summary.tf-account__trigger").click();
   await p.getByRole("button", { name: "Sign out on all devices" }).click();
   await p.waitForURL(/sign-in/);
-  // The other device's access token lives up to 1 hour, but its refresh token is revoked.
-  const otherRefresh = await ctx3
-    .cookies()
-    .then((cs) => cs.find((c) => c.name === "sb-127-auth-token"));
-  ok("other device still has a cookie (access token not yet expired)", Boolean(otherRefresh));
+  // The other device's access token is still unexpired, but its session is gone.
+  await p3.goto(BASE + "/");
+  ok("the other device is signed out at once", p3.url().includes("/sign-in"), p3.url());
   await ctx3.close();
 
   // Confirm a new account by clicking the email link instead of the code

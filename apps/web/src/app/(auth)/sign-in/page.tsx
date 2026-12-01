@@ -13,7 +13,7 @@ export default async function SignInPage({
   return (
     <>
       <h1>Sign in</h1>
-      <SignInForm next={safeNext(params.next)} linkError={params.error === "link"} />
+      <SignInForm next={safeNext(params.next)} reason={params.error} />
     </>
   );
 }

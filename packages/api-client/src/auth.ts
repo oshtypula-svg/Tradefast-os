@@ -13,6 +13,7 @@ export type AuthErrorCode =
   | "rate_limited"
   | "code_invalid"
   | "signups_disabled"
+  | "two_step_needed"
   | "network_error"
   | "unknown";
 
@@ -25,6 +26,7 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
   rate_limited: "Too many tries. Wait a minute and try again.",
   code_invalid: "That code is wrong or has expired. Request a new one.",
   signups_disabled: "New accounts can't be created right now.",
+  two_step_needed: "Enter a code from your authenticator app first.",
   network_error: "Can't reach TradeFast. Check your connection and try again.",
   unknown: "Something went wrong. Try again.",
 };
@@ -53,7 +55,11 @@ export function authErrorCode(error: AuthError | Error): AuthErrorCode {
       return "rate_limited";
     case "otp_expired":
     case "otp_disabled":
+    case "mfa_verification_failed":
+    case "mfa_challenge_expired":
       return "code_invalid";
+    case "insufficient_aal":
+      return "two_step_needed";
     case "signup_disabled":
       return "signups_disabled";
     // An unknown email asking for a code is reported like a wrong code, so
@@ -88,6 +94,33 @@ export interface AuthFlows {
   updatePassword(password: string): Promise<void>;
   /** "local" signs out this device; "others" every other device; "global" all. */
   signOut(scope?: "local" | "others" | "global"): Promise<void>;
+  /** Two-step sign-in state for the signed-in person. */
+  twoStepStatus(): Promise<TwoStepStatus>;
+  /** Starts adding an authenticator app. Show the QR code or secret, then call verifyTwoStep. */
+  startTwoStepSetup(): Promise<TwoStepSetup>;
+  /** Checks a 6-digit app code. On success this session passes two-step sign-in. */
+  verifyTwoStep(factorId: string, code: string): Promise<void>;
+  /** Removes an authenticator app (needs a session that passed two-step sign-in). */
+  removeTwoStep(factorId: string): Promise<void>;
+}
+
+export interface TwoStepStatus {
+  /** "aal2" once this session passed two-step sign-in. */
+  level: "aal1" | "aal2";
+  /** True when the account has an authenticator app, so the session can reach aal2. */
+  enabled: boolean;
+  /** The verified authenticator apps. */
+  factors: { id: string; name: string; createdAt: string }[];
+}
+
+export interface TwoStepSetup {
+  factorId: string;
+  /** An SVG image as a data: URL, for web. */
+  qrCode: string;
+  /** The key to type into an authenticator app by hand. */
+  secret: string;
+  /** otpauth:// link that opens an authenticator app on the same phone. */
+  uri: string;
 }
 
 export function createAuthFlows(
@@ -136,6 +169,53 @@ export function createAuthFlows(
     },
     async signOut(scope = "local") {
       const { error } = await supabase.auth.signOut({ scope });
+      fail(error);
+    },
+    async twoStepStatus() {
+      const [aal, factors] = await Promise.all([
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+        supabase.auth.mfa.listFactors(),
+      ]);
+      fail(aal.error);
+      fail(factors.error);
+      const verified = (factors.data?.totp ?? []).filter((f) => f.status === "verified");
+      return {
+        level: aal.data?.currentLevel === "aal2" ? "aal2" : "aal1",
+        enabled: aal.data?.nextLevel === "aal2",
+        factors: verified.map((f) => ({
+          id: f.id,
+          name: f.friendly_name ?? "Authenticator app",
+          createdAt: f.created_at,
+        })),
+      };
+    },
+    async startTwoStepSetup() {
+      // A setup someone walked away from leaves an unverified app behind; clear it.
+      const existing = await supabase.auth.mfa.listFactors();
+      fail(existing.error);
+      for (const f of existing.data?.all ?? []) {
+        if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+      }
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        issuer: "TradeFast",
+        friendlyName: `Authenticator app ${new Date().toISOString().slice(0, 10)} ${Math.random().toString(36).slice(2, 6)}`,
+      });
+      fail(error);
+      if (!data) throw new AuthFlowError("unknown");
+      return {
+        factorId: data.id,
+        qrCode: data.totp.qr_code,
+        secret: data.totp.secret,
+        uri: data.totp.uri,
+      };
+    },
+    async verifyTwoStep(factorId, code) {
+      const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+      fail(error);
+    },
+    async removeTwoStep(factorId) {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId });
       fail(error);
     },
   };

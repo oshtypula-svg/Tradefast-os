@@ -62,6 +62,8 @@ export const API_ERROR_CODES = [
   "unauthenticated",
   "invalid_token",
   "token_expired",
+  "session_revoked",
+  "mfa_required",
   "company_required",
   "invalid_company_id",
   "not_a_member",
@@ -117,4 +119,20 @@ export interface InvalidInputError {
   error: "invalid_input";
   requestId: string;
   fields: Record<string, string>;
+}
+
+/** A device signed in to the person's account (GET /v1/sessions). */
+export interface SessionInfo {
+  id: string;
+  createdAt: string;
+  lastActiveAt: string;
+  userAgent: string | null;
+  ip: string | null;
+  aal: "aal1" | "aal2";
+  current: boolean;
+}
+
+/** True when this role must pass two-step sign-in to work in the company. */
+export function requiresMfa(role: CompanyRole): boolean {
+  return MFA_REQUIRED_ROLES.includes(role);
 }

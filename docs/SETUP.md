@@ -39,7 +39,8 @@ pnpm check          # format, lint, typecheck, test, build
 | API smoke test | `bash scripts/api-smoke.sh` | Needs the database and `wrangler dev` running and `SUPABASE_PUBLISHABLE_KEY` set. Confirms accounts with codes from Mailpit. |
 | Web sign-in browser test | `node scripts/e2e/web-auth.cjs <dir>` | Needs the database and the web app on port 3000 (`next start`) |
 | Web company browser test | `node scripts/e2e/web-companies.cjs <dir>` | Needs the database, the API (`wrangler dev`) and the web app on port 3000 |
-| Mobile sign-in browser test | `node scripts/e2e/mobile-auth.cjs <dir>` | Needs the database and the Expo web export served on port 8082 |
+| Web security browser test | `node scripts/e2e/web-security.cjs <dir>` | Needs the database, the API and the web app on port 3000. Reads app codes with `scripts/e2e/totp.cjs`. |
+| Mobile sign-in browser test | `node scripts/e2e/mobile-auth.cjs <dir>` | Needs the database, the API and the Expo web export served on port 8082 |
 | Fresh database | `pnpm db:reset` | Re-runs all migrations. Wipes local data. |
 
 `pnpm db:start` prints local keys. Copy the ones you need into untracked

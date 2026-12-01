@@ -5,6 +5,7 @@
 // Reads emails from the local Mailpit inbox. Creates fictional accounts.
 // Native-only behaviour (SecureStore, biometrics) is not covered here.
 const { chromium, devices } = require("playwright");
+const { totp } = require("./totp.cjs");
 const MAIL = "http://127.0.0.1:54324";
 const BASE = "http://localhost:8082";
 const AXE = require.resolve("axe-core/axe.min.js", {
@@ -23,6 +24,18 @@ async function mailCode(to, subjectPart) {
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error("no mail " + subjectPart);
+}
+// Codes already used, so a test never sends the same code twice.
+const used = new Set();
+async function freshCode(secret) {
+  for (;;) {
+    const code = totp(secret);
+    if (!used.has(secret + code)) {
+      used.add(secret + code);
+      return code;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
 const results = [];
 const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
@@ -45,6 +58,17 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   const field = (label) => p.getByLabel(label, { exact: true }).filter({ visible: true });
   const email = `mobile-${Date.now()}@example.test`;
   const pw = "mobile password 123";
+  let secret = "";
+  // After a password or reset sign-in, enter the authenticator code.
+  const passTwoStep = async () => {
+    await p
+      .getByText("Enter your app code")
+      .filter({ visible: true })
+      .first()
+      .waitFor({ timeout: 15000 });
+    await field("6-digit code").fill(await freshCode(secret));
+    await p.getByRole("button", { name: "Confirm" }).filter({ visible: true }).click();
+  };
 
   await p.goto(BASE);
   await p.getByText("Sign in", { exact: true }).first().waitFor();
@@ -97,8 +121,19 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await field("Company name").fill("Riley Air");
   await p.getByRole("checkbox", { name: "Residential service" }).click();
   await p.getByRole("button", { name: "Create company" }).click();
+  await p.getByTestId("totp-secret").waitFor({ timeout: 15000 });
+  ok("owners are asked to turn on two-step sign-in", true);
+  await axe("two-step setup");
+  await p.screenshot({ path: `${process.argv[2]}/mobile-two-step-setup.png` });
+  secret = (await p.getByTestId("totp-secret").innerText()).trim();
+  await field("6-digit code").fill("000000");
+  await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await p.getByText(/wrong or has expired/).waitFor();
+  ok("a wrong app code is refused", true);
+  await field("6-digit code").fill(await freshCode(secret));
+  await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
   await p.getByText("Current job").waitFor({ timeout: 15000 });
-  ok("creating the company opens My Work", true);
+  ok("creating the company and turning on two-step opens My Work", true);
 
   await p
     .getByRole("tab", { name: /More/ })
@@ -107,6 +142,20 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
     .click();
   await p.getByText("Riley Chen").waitFor();
   ok("More shows the signed-in person", true);
+  await p.getByText("Signed-in devices").filter({ visible: true }).first().waitFor();
+  await p.getByTestId("session-row").first().waitFor();
+  ok(
+    "More shows two-step on and this device",
+    (await p.getByText("On", { exact: true }).filter({ visible: true }).count()) > 0 &&
+      (await p
+        .getByText(/This device/)
+        .filter({ visible: true })
+        .count()) === 1,
+  );
+  ok(
+    "owners can't remove their only authenticator app",
+    (await p.getByRole("button", { name: "Remove" }).filter({ visible: true }).count()) === 0,
+  );
   ok(
     "More shows the company in use",
     await p.getByText("Riley Air").filter({ visible: true }).first().isVisible(),
@@ -141,7 +190,8 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   );
   ok("switching puts the other company in use", true);
   await p.reload();
-  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  // The app reopens on the screen it was showing (More).
+  await p.getByText("Switch company").filter({ visible: true }).first().waitFor({ timeout: 15000 });
   await p
     .getByRole("tab", { name: /More/ })
     .or(p.getByRole("link", { name: /More/ }))
@@ -168,8 +218,12 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   ok("wrong password shows the friendly error", true);
   await field("Password").fill(pw);
   await p.getByRole("button", { name: "Sign in" }).click();
+  await p.getByText("Enter your app code").waitFor({ timeout: 15000 });
+  ok("right password asks for the app code", true);
+  await axe("two-step verify");
+  await passTwoStep();
   await p.getByText("Current job").waitFor({ timeout: 15000 });
-  ok("right password signs in", true);
+  ok("right password and app code sign in", true);
   await p.reload();
   await p.getByText("Current job").waitFor({ timeout: 15000 });
   ok("session survives a reload", true);
@@ -187,6 +241,17 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await field("Confirm new password").fill("mobile password 456");
   await axe("reset password");
   await p.getByRole("button", { name: "Save new password" }).click();
+  await passTwoStep();
+  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  // The new password works on its own (and the old one doesn't).
+  await signOut();
+  await field("Email").fill(email);
+  await field("Password").fill(pw);
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.getByText("don't match").waitFor();
+  await field("Password").fill("mobile password 456");
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await passTwoStep();
   await p.getByText("Current job").waitFor({ timeout: 15000 });
   ok("reset by code signs in with the new password", true);
 

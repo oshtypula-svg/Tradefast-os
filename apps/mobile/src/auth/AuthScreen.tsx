@@ -45,7 +45,7 @@ export function AuthScreen({
             </Text>
           </Text>
         </View>
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="title" role="heading" aria-level={1}>
           {title}
         </Text>
         {lead ? <Text color="textMuted">{lead}</Text> : null}

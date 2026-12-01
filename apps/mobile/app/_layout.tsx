@@ -8,7 +8,9 @@ import {
 import { useTheme } from "@tradefast/ui/native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { requiresMfa } from "@tradefast/types";
 import { LockScreen } from "../src/auth/LockScreen";
+import { TwoStepScreen } from "../src/auth/TwoStepScreen";
 import { SessionProvider, useSession } from "../src/auth/session";
 import { CompanyProvider, useCompany } from "../src/company/CompanyContext";
 import { CompanyUnavailable } from "../src/company/CompanyUnavailable";
@@ -16,7 +18,7 @@ import { AppThemeProvider } from "../src/theme";
 
 function ThemedStack() {
   const theme = useTheme();
-  const { loading, session, locked } = useSession();
+  const { loading, session, locked, twoStep } = useSession();
   const company = useCompany();
   const signedIn = Boolean(session);
   // Keep the splash until the saved session and the person's companies are
@@ -24,6 +26,15 @@ function ThemedStack() {
   if (loading) return null;
   if (signedIn && company.loading && company.memberships.length === 0) return null;
   const hasCompany = Boolean(company.current);
+  if (signedIn && !twoStep) return null;
+  // Anyone with an authenticator app confirms it after signing in; owners and
+  // accountants must set one up before working in the company.
+  const role = company.current?.role;
+  const twoStepNeeded =
+    signedIn &&
+    twoStep !== null &&
+    twoStep.level !== "aal2" &&
+    (twoStep.enabled || (role !== undefined && requiresMfa(role)));
   return (
     <>
       <StatusBar style={theme.name === "dark" ? "light" : "dark"} />
@@ -31,6 +42,13 @@ function ThemedStack() {
         <LockScreen />
       ) : signedIn && company.failed && !hasCompany ? (
         <CompanyUnavailable />
+      ) : twoStepNeeded ? (
+        <TwoStepScreen
+          mode={twoStep?.enabled ? "verify" : "setup"}
+          role={role}
+          companyName={company.current?.companyName}
+          onDone={() => void company.refresh()}
+        />
       ) : (
         <Stack
           screenOptions={{
@@ -42,6 +60,7 @@ function ThemedStack() {
           <Stack.Protected guard={signedIn && hasCompany}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="job" />
+            <Stack.Screen name="two-step-add" />
           </Stack.Protected>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="company-setup" />

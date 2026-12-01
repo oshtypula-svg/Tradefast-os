@@ -96,4 +96,18 @@ describe("API client", () => {
     expect(error).toBeInstanceOf(ApiClientError);
     expect((error as ApiClientError).fields).toEqual({ name: "Enter the company name" });
   });
+
+  it("lists devices and signs one out with DELETE", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.endsWith("/v1/sessions")
+        ? Response.json({ sessions: [{ id: "s1", current: true }] })
+        : new Response(null, { status: 204 }),
+    );
+    const { api } = client(fetchMock as unknown as typeof fetch);
+    expect(await api.sessions()).toEqual([{ id: "s1", current: true }]);
+    await api.revokeSession("s2");
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api/v1/sessions/s2");
+    expect(init.method).toBe("DELETE");
+  });
 });

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountSection } from "../../src/auth/AccountSection";
+import { SecuritySection } from "../../src/auth/SecuritySection";
 import { CompanySection } from "../../src/company/CompanySection";
 
 const later: { title: string; subtitle: string }[] = [
@@ -29,6 +30,7 @@ export default function More() {
         </Text>
         <CompanySection />
         <AccountSection />
+        <SecuritySection />
         <Card padded={false}>
           <ListRow
             title="Style guide"

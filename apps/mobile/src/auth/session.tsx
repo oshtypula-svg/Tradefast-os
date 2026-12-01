@@ -1,16 +1,18 @@
 import type { Session } from "@supabase/supabase-js";
+import type { TwoStepStatus } from "@tradefast/api-client";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { AppState } from "react-native";
 import { biometricLockEnabled, unlockWithBiometrics } from "./biometric";
-import { supabase } from "./supabase";
+import { authFlows, supabase } from "./supabase";
 
 interface SessionState {
   /** True until the saved session has been read from secure storage. */
@@ -19,6 +21,16 @@ interface SessionState {
   /** True when Face ID or fingerprint unlock is on and has not passed yet. */
   locked: boolean;
   unlock: () => Promise<void>;
+  /** Two-step sign-in state for this session; null while loading or signed out. */
+  twoStep: TwoStepStatus | null;
+  refreshTwoStep: () => Promise<void>;
+  /**
+   * A new password from the reset screen, kept in memory only until two-step
+   * sign-in passes, because the password can change only after the app code.
+   */
+  setPendingPassword: (password: string | null) => void;
+  /** Saves a pending new password, if any. Called after two-step sign-in. */
+  finishPasswordReset: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -27,6 +39,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [locked, setLocked] = useState(false);
+  const [twoStep, setTwoStep] = useState<TwoStepStatus | null>(null);
+  const pendingPassword = useRef<string | null>(null);
+  const setPendingPassword = useCallback((password: string | null) => {
+    pendingPassword.current = password;
+  }, []);
+  const finishPasswordReset = useCallback(async () => {
+    const password = pendingPassword.current;
+    pendingPassword.current = null;
+    if (password) await authFlows.updatePassword(password);
+  }, []);
+
+  const refreshTwoStep = useCallback(async () => {
+    try {
+      setTwoStep(await authFlows.twoStepStatus());
+    } catch {
+      setTwoStep(null);
+    }
+  }, []);
+
+  // Re-read two-step state whenever the signed-in session changes.
+  useEffect(() => {
+    if (session) void refreshTwoStep();
+    else setTwoStep(null);
+  }, [session, refreshTwoStep]);
 
   useEffect(() => {
     let active = true;
@@ -57,8 +93,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ loading, session, locked: locked && Boolean(session), unlock }),
-    [loading, session, locked, unlock],
+    () => ({
+      loading,
+      session,
+      locked: locked && Boolean(session),
+      unlock,
+      twoStep,
+      refreshTwoStep,
+      setPendingPassword,
+      finishPasswordReset,
+    }),
+    [
+      loading,
+      session,
+      locked,
+      unlock,
+      twoStep,
+      refreshTwoStep,
+      setPendingPassword,
+      finishPasswordReset,
+    ],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

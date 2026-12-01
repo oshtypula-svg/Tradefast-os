@@ -9,6 +9,9 @@ const STATUS: Record<ErrorCode, number> = {
   unauthenticated: 401,
   invalid_token: 401,
   token_expired: 401,
+  session_revoked: 401,
+  // 403: the person is signed in but must pass two-step sign-in first.
+  mfa_required: 403,
   company_required: 400,
   invalid_company_id: 400,
   // 404, not 403, so a caller cannot tell whether a company exists.

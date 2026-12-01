@@ -37,6 +37,24 @@ const profile = (id: string, name: string): CompanyProfile => ({
   countryCode: "US",
 });
 
+/** Tokens whose session was signed out, and the devices each person has. */
+const revokedTokens = new Set<string>();
+const fakeSessions = {
+  isActive: async (t: string) => !revokedTokens.has(t),
+  list: async () => [
+    {
+      id: KEY,
+      createdAt: "2026-12-01T00:00:00Z",
+      lastActiveAt: "2026-12-01T01:00:00Z",
+      userAgent: "test",
+      ip: "127.0.0.1",
+      aal: "aal1" as const,
+      current: true,
+    },
+  ],
+  revoke: async (_t: string, id: string) => id === KEY,
+};
+
 /** In-memory stand-in for the database. Same key, same company. */
 function fakeCompanies(): CompanyStore & {
   byKey: Map<string, string>;
@@ -88,6 +106,7 @@ beforeAll(async () => {
       listMemberships: async (principal: Principal) => memberships[principal.userId] ?? [],
     },
     companies: fakeCompanies(),
+    sessions: fakeSessions,
     allowedOrigins: ["http://localhost:3000"],
     newRequestId: () => "req-1",
   };
@@ -101,12 +120,13 @@ async function token(
     exp?: number;
     role?: string;
     key?: CryptoKey;
+    aal?: "aal1" | "aal2";
   } = {},
 ): Promise<string> {
   return new SignJWT({
     role: overrides.role ?? "authenticated",
     email: "avery@example.test",
-    aal: "aal1",
+    aal: overrides.aal ?? "aal1",
   })
     .setProtectedHeader({ alg: "ES256", kid: "test-key" })
     .setSubject(overrides.sub ?? AVERY)
@@ -234,7 +254,7 @@ describe("company checks", () => {
 
   it("returns the company for a member", async () => {
     const res = await get("/v1/company", {
-      authorization: `Bearer ${await token()}`,
+      authorization: `Bearer ${await token({ aal: "aal2" })}`,
       "x-company-id": NORTH.toUpperCase(),
     });
     expect(await res.json()).toEqual({ company: profile(NORTH, "North Air"), role: "owner" });
@@ -333,7 +353,7 @@ describe("editing the company profile", () => {
 
   it("lets an owner edit", async () => {
     const res = await send("PATCH", "/v1/company", edit, {
-      authorization: `Bearer ${await token()}`,
+      authorization: `Bearer ${await token({ aal: "aal2" })}`,
       "x-company-id": NORTH,
     });
     expect(res.status).toBe(200);
@@ -396,6 +416,56 @@ describe("Supabase company store", () => {
       countryCode: "US",
     };
     expect(await store.update("t", NORTH, input)).toBeNull();
+  });
+});
+
+describe("signed-out devices and two-step sign-in", () => {
+  it("refuses a valid token whose session was signed out", async () => {
+    const t = await token();
+    revokedTokens.add(t);
+    const res = await get("/v1/me", { authorization: `Bearer ${t}` });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: "session_revoked" });
+  });
+
+  it("asks an owner to pass two-step sign-in before company routes", async () => {
+    const res = await get("/v1/company", {
+      authorization: `Bearer ${await token()}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "mfa_required" });
+  });
+
+  it("does not ask a technician for two-step sign-in", async () => {
+    const res = await get("/v1/company", {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it("still lists companies at aal1, so the app can send owners to two-step setup", async () => {
+    const res = await get("/v1/me", { authorization: `Bearer ${await token()}` });
+    expect(res.status).toBe(200);
+  });
+
+  it("lists the person's devices", async () => {
+    const res = await get("/v1/sessions", { authorization: `Bearer ${await token()}` });
+    expect(await res.json()).toMatchObject({ sessions: [{ id: KEY, current: true }] });
+  });
+
+  it("signs a device out, and 404s for one that is not theirs or not a UUID", async () => {
+    const auth = { authorization: `Bearer ${await token()}` };
+    const del = (id: string) =>
+      handleRequest(
+        new Request(`http://localhost/v1/sessions/${id}`, { method: "DELETE", headers: auth }),
+        deps,
+      );
+    expect((await del(KEY)).status).toBe(204);
+    expect((await del(NORTH)).status).toBe(404);
+    expect((await del("not-a-uuid")).status).toBe(404);
+    expect((await del("")).status).toBe(404);
   });
 });
 

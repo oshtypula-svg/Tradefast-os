@@ -46,3 +46,43 @@ export function initials(name: string): string {
   const last = parts.length > 1 ? parts[parts.length - 1]!.charAt(0) : "";
   return (first + last).toUpperCase();
 }
+
+/**
+ * A short, human name for a device from its browser or app user agent, such
+ * as "Chrome on Windows" or "Safari on iPhone". Unknown agents become
+ * "Unknown device".
+ */
+export function describeDevice(userAgent: string | null | undefined): string {
+  const ua = userAgent ?? "";
+  if (!ua) return "Unknown device";
+  const os = /iPhone/.test(ua)
+    ? "iPhone"
+    : /iPad/.test(ua)
+      ? "iPad"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Mac OS X|Macintosh/.test(ua)
+            ? "Mac"
+            : /CrOS/.test(ua)
+              ? "Chromebook"
+              : /Linux/.test(ua)
+                ? "Linux"
+                : null;
+  const app = /Expo|okhttp|CFNetwork|Darwin/.test(ua)
+    ? "TradeFast app"
+    : /Edg\//.test(ua)
+      ? "Edge"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\/|CriOS\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : /node|undici|curl/i.test(ua)
+              ? "Script"
+              : null;
+  if (app && os) return `${app} on ${os}`;
+  return app ?? os ?? "Unknown device";
+}

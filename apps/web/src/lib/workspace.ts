@@ -1,8 +1,14 @@
-import { ApiClientError, createApiClient, type ApiClient } from "@tradefast/api-client";
+import {
+  ApiClientError,
+  createApiClient,
+  createAuthFlows,
+  type ApiClient,
+  type TwoStepStatus,
+} from "@tradefast/api-client";
 import type { Membership } from "@tradefast/types";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { apiBaseUrl, pickCompany } from "./env";
+import { apiBaseUrl, pickCompany, siteUrl } from "./env";
 import { createSupabaseServerClient, getSignedInUser, type SignedInUser } from "./supabase/server";
 
 /**
@@ -21,6 +27,20 @@ export async function serverApi(): Promise<ApiClient> {
   });
 }
 
+/** Sign-in flows acting on this request's session cookies. */
+export async function serverAuthFlows() {
+  const supabase = await createSupabaseServerClient();
+  return createAuthFlows(supabase, {
+    confirmEmail: `${siteUrl()}/auth/confirm`,
+    resetPassword: `${siteUrl()}/auth/confirm`,
+  });
+}
+
+/** Two-step sign-in state for this request's session. */
+export const getTwoStep = cache(async (): Promise<TwoStepStatus> =>
+  (await serverAuthFlows()).twoStepStatus(),
+);
+
 export interface Workspace {
   user: SignedInUser;
   memberships: Membership[];
@@ -37,6 +57,7 @@ export const getWorkspace = cache(async (): Promise<Workspace | null> => {
   try {
     memberships = (await api.me()).memberships;
   } catch (error) {
+    // A signed-out device (or expired session) is treated as signed out.
     if (error instanceof ApiClientError && error.status === 401) return null;
     throw error;
   }

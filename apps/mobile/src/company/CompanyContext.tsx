@@ -17,6 +17,8 @@ import { supabase } from "../auth/supabase";
 export const api: ApiClient = createApiClient({
   baseUrl: process.env["EXPO_PUBLIC_API_URL"] ?? "http://127.0.0.1:8787",
   getAccessToken: async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
+  // Signed out from another device: clear this one too.
+  onUnauthorized: () => void supabase.auth.signOut({ scope: "local" }),
 });
 
 interface CompanyState {

@@ -1,4 +1,4 @@
-import type { ApiErrorCode, CurrentCompany, Me } from "@tradefast/types";
+import type { ApiErrorCode, CurrentCompany, Me, SessionInfo } from "@tradefast/types";
 import type { CompanyProfileInput, CreateCompanyInput } from "@tradefast/validation";
 import { API_ERROR_CODES } from "@tradefast/types";
 
@@ -34,10 +34,14 @@ export interface ApiClient {
    */
   createCompany(input: CreateCompanyInput, requestKey: string): Promise<CurrentCompany>;
   updateCompany(companyId: string, input: CompanyProfileInput): Promise<CurrentCompany>;
+  /** Devices signed in to the person's account. */
+  sessions(): Promise<SessionInfo[]>;
+  /** Signs one device out. Its tokens stop working at once. */
+  revokeSession(sessionId: string): Promise<void>;
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   companyId?: string;
   body?: unknown;
   idempotencyKey?: string;
@@ -83,6 +87,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (response.status === 401) options.onUnauthorized?.();
       throw new ApiClientError(code, response.status, requestId, body?.fields ?? {});
     }
+    if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
 
@@ -97,5 +102,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       }),
     updateCompany: (companyId, input) =>
       request<CurrentCompany>("/v1/company", { method: "PATCH", companyId, body: input }),
+    sessions: async () => (await request<{ sessions: SessionInfo[] }>("/v1/sessions")).sessions,
+    revokeSession: (sessionId) =>
+      request<void>(`/v1/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
   };
 }

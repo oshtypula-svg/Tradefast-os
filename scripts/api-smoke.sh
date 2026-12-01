@@ -29,6 +29,25 @@ signup() { # email -> access token, after confirming with the emailed code
     -d "{\"type\":\"email\",\"email\":\"$1\",\"token\":\"$code\"}" |
     node -e 'process.stdin.on("data",d=>process.stdout.write(JSON.parse(d).access_token))'
 }
+twostep() { # access token -> new aal2 access token, after adding an authenticator app
+  local factor fid secret chal code
+  factor=$(curl -sf -X POST "$AUTH/auth/v1/factors" -H "apikey: $PK" -H "authorization: Bearer $1" \
+    -H "content-type: application/json" -d "{\"factor_type\":\"totp\",\"friendly_name\":\"smoke $RANDOM\"}" |
+    node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const f=JSON.parse(d);console.log(f.id+" "+f.totp.secret)})')
+  fid=${factor% *}
+  secret=${factor#* }
+  chal=$(curl -sf -X POST "$AUTH/auth/v1/factors/$fid/challenge" -H "apikey: $PK" \
+    -H "authorization: Bearer $1" | node -e 'process.stdin.on("data",d=>process.stdout.write(JSON.parse(d).id))')
+  code=$(node -e 'console.log(require(process.argv[1]).totp(process.argv[2]))' "$PWD/scripts/e2e/totp.cjs" "$secret")
+  curl -sf -X POST "$AUTH/auth/v1/factors/$fid/verify" -H "apikey: $PK" -H "authorization: Bearer $1" \
+    -H "content-type: application/json" -d "{\"challenge_id\":\"$chal\",\"code\":\"$code\"}" |
+    node -e 'process.stdin.on("data",d=>process.stdout.write(JSON.parse(d).access_token))'
+}
+password_signin() { # email -> access token for a new session (another device)
+  curl -sf -X POST "$AUTH/auth/v1/token?grant_type=password" -H "apikey: $PK" \
+    -H "content-type: application/json" -d "{\"email\":\"$1\",\"password\":\"long-test-password-1\"}" |
+    node -e 'process.stdin.on("data",d=>process.stdout.write(JSON.parse(d).access_token))'
+}
 company() { # token, name, idempotency key -> company id, created through the API
   curl -sf -X POST "$API/v1/companies" -H "authorization: Bearer $1" \
     -H "content-type: application/json" -H "idempotency-key: $3" \
@@ -52,7 +71,9 @@ PROFILE='{"name":"North Air '$run'","timeZone":"America/Chicago","categories":["
 expect "health" 200 "$API/health"
 expect "me without a token" 401 "$API/v1/me"
 expect "me with a token" 200 "$API/v1/me" -H "authorization: Bearer $TA"
-expect "own company" 200 "$API/v1/company" -H "authorization: Bearer $TA" -H "x-company-id: $NORTH"
+expect "own company before two-step sign-in (owner)" 403 "$API/v1/company" -H "authorization: Bearer $TA" -H "x-company-id: $NORTH"
+TA=$(twostep "$TA"); TB=$(twostep "$TB")
+expect "own company after two-step sign-in" 200 "$API/v1/company" -H "authorization: Bearer $TA" -H "x-company-id: $NORTH"
 expect "other company" 404 "$API/v1/company" -H "authorization: Bearer $TA" -H "x-company-id: $SOUTH"
 expect "other company, other way" 404 "$API/v1/company" -H "authorization: Bearer $TB" -H "x-company-id: $NORTH"
 expect "no company id" 400 "$API/v1/company" -H "authorization: Bearer $TA"
@@ -65,4 +86,15 @@ expect "edit own company" 200 -X PATCH "$API/v1/company" -H "authorization: Bear
   -H "x-company-id: $NORTH" -H "content-type: application/json" -d "$PROFILE"
 expect "edit other company" 404 -X PATCH "$API/v1/company" -H "authorization: Bearer $TB" \
   -H "x-company-id: $NORTH" -H "content-type: application/json" -d "$PROFILE"
+expect "list my devices" 200 "$API/v1/sessions" -H "authorization: Bearer $TA"
+# A second device signs in; the first signs it out; its unexpired token stops at once.
+TA2=$(password_signin "smoke-a-$run@example.test")
+expect "second device works" 200 "$API/v1/me" -H "authorization: Bearer $TA2"
+SID2=$(node -e 'console.log(JSON.parse(Buffer.from(process.argv[1].split(".")[1],"base64url")).session_id)' "$TA2")
+expect "another person cannot sign it out" 404 -X DELETE "$API/v1/sessions/$SID2" -H "authorization: Bearer $TB"
+expect "sign the second device out" 204 -X DELETE "$API/v1/sessions/$SID2" -H "authorization: Bearer $TA"
+expect "signed-out device is refused at once" 401 "$API/v1/me" -H "authorization: Bearer $TA2"
+expect "signed-out device gets no data directly" 200 "$AUTH/rest/v1/companies?select=id" -H "apikey: $PK" -H "authorization: Bearer $TA2"
+rows=$(curl -s "$AUTH/rest/v1/companies?select=id" -H "apikey: $PK" -H "authorization: Bearer $TA2")
+if [ "$rows" = "[]" ]; then echo "ok   and the database returns no rows"; else echo "FAIL database returned $rows"; fail=1; fi
 exit $fail
