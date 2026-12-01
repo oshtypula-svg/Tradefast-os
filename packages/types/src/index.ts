@@ -148,3 +148,22 @@ export interface NewRecoveryCodes {
 export function requiresMfa(role: CompanyRole): boolean {
   return MFA_REQUIRED_ROLES.includes(role);
 }
+
+/**
+ * Sign-in methods beyond email that are built but off until their accounts
+ * exist (Apple Developer, Google Cloud) or the owner turns them on. Apps read
+ * a comma-separated list, such as "apple,google,passkey", from their config.
+ */
+export const EXTRA_SIGN_IN_METHODS = ["apple", "google", "passkey"] as const;
+export type ExtraSignInMethod = (typeof EXTRA_SIGN_IN_METHODS)[number];
+
+/** Reads the turned-on methods from a config value. Unknown names are ignored. */
+export function parseSignInMethods(value: string | null | undefined): ExtraSignInMethod[] {
+  const wanted = new Set(
+    (value ?? "")
+      .split(",")
+      .map((v) => v.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return EXTRA_SIGN_IN_METHODS.filter((m) => wanted.has(m));
+}

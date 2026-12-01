@@ -1,6 +1,11 @@
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { AUTH_ERROR_MESSAGES, authErrorCode, createAuthFlows } from "./auth";
+import {
+  AUTH_ERROR_MESSAGES,
+  authErrorCode,
+  createAuthFlows,
+  fetchAuthServerMethods,
+} from "./auth";
 
 const urls = { confirmEmail: "http://app/auth/confirm", resetPassword: "http://app/auth/reset" };
 
@@ -192,6 +197,67 @@ describe("two-step sign-in", () => {
     const { supabase } = fakeSupabase({ mfa });
     await expect(createAuthFlows(supabase, urls).verifyAnyTwoStep("000000")).rejects.toMatchObject({
       code: "code_invalid",
+    });
+  });
+});
+
+describe("Apple, Google and passkeys", () => {
+  it("maps turned-off providers and failed passkey prompts", () => {
+    expect(authErrorCode(new AuthApiError("x", 400, "provider_disabled"))).toBe(
+      "provider_unavailable",
+    );
+    const webauthn = Object.assign(new Error("cancelled"), { name: "WebAuthnError" });
+    expect(authErrorCode(webauthn)).toBe("passkey_failed");
+    expect(AUTH_ERROR_MESSAGES.provider_unavailable).toMatch(/isn't available yet/);
+  });
+
+  it("builds the provider page without leaving the server", async () => {
+    const signInWithOAuth = vi.fn(async () => ({
+      data: { provider: "google", url: "http://auth/authorize?provider=google" },
+      error: null,
+    }));
+    const { supabase } = fakeSupabase({ signInWithOAuth });
+    const url = await createAuthFlows(supabase, urls).providerSignInUrl(
+      "google",
+      "http://app/auth/callback",
+    );
+    expect(url).toBe("http://auth/authorize?provider=google");
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: "http://app/auth/callback", skipBrowserRedirect: true },
+    });
+  });
+
+  it("lists passkeys with friendly names", async () => {
+    const passkey = {
+      list: vi.fn(async () => ({
+        data: [{ id: "p1", created_at: "2026-12-01T00:00:00Z" }],
+        error: null,
+      })),
+    };
+    const { supabase } = fakeSupabase({ passkey });
+    expect(await createAuthFlows(supabase, urls).passkeys()).toEqual([
+      { id: "p1", name: "Passkey", createdAt: "2026-12-01T00:00:00Z", lastUsedAt: null },
+    ]);
+  });
+
+  it("reads which methods the Auth server has on, and treats errors as off", async () => {
+    const ok = vi.fn(async () =>
+      Response.json({ external: { apple: false, google: true }, passkeys_enabled: true }),
+    );
+    expect(await fetchAuthServerMethods("http://sb/", "key", ok as never)).toEqual({
+      apple: false,
+      google: true,
+      passkey: true,
+    });
+    expect(ok).toHaveBeenCalledWith("http://sb/auth/v1/settings", { headers: { apikey: "key" } });
+    const down = vi.fn(async () => {
+      throw new TypeError("offline");
+    });
+    expect(await fetchAuthServerMethods("http://sb", "key", down as never)).toEqual({
+      apple: false,
+      google: false,
+      passkey: false,
     });
   });
 });

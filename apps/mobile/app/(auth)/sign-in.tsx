@@ -3,6 +3,7 @@ import { fieldErrors, signInInput } from "@tradefast/validation";
 import { router } from "expo-router";
 import { useState } from "react";
 import { AuthScreen, FormMessage } from "../../src/auth/AuthScreen";
+import { OtherSignIn } from "../../src/auth/OtherSignIn";
 import { authConfigured, authFlows } from "../../src/auth/supabase";
 import { useSubmit } from "../../src/auth/useSubmit";
 
@@ -62,6 +63,7 @@ export default function SignIn() {
       <Button variant="secondary" fullWidth onPress={() => router.push("/sign-up")}>
         Create an account
       </Button>
+      <OtherSignIn />
     </AuthScreen>
   );
 }

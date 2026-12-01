@@ -96,6 +96,12 @@ export async function removeTwoStepAction(form: FormData): Promise<void> {
   redirect("/security");
 }
 
+export async function removePasskeyAction(form: FormData): Promise<void> {
+  await (await serverAuthFlows()).removePasskey(text(form, "passkeyId"));
+  revalidatePath("/security");
+  redirect("/security");
+}
+
 /** Signs out one of the person's other devices. */
 export async function revokeSessionAction(form: FormData): Promise<void> {
   await (await serverApi()).revokeSession(text(form, "sessionId"));

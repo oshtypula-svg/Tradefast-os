@@ -1,4 +1,4 @@
-import type { Membership } from "@tradefast/types";
+import { parseSignInMethods, type ExtraSignInMethod, type Membership } from "@tradefast/types";
 
 /** Public settings. Both values are safe in the browser. */
 export function supabaseEnv(): { url: string; publishableKey: string } {
@@ -10,6 +10,15 @@ export function supabaseEnv(): { url: string; publishableKey: string } {
     );
   }
   return { url, publishableKey };
+}
+
+/**
+ * Apple, Google and passkey sign-in are built but off. A server setting (read
+ * at run time, not baked into the build) turns them on: AUTH_EXTRA_METHODS,
+ * such as "google,passkey". The Auth server must have them on as well.
+ */
+export function extraSignInMethods(): ExtraSignInMethod[] {
+  return parseSignInMethods(process.env["AUTH_EXTRA_METHODS"]);
 }
 
 export function siteUrl(): string {

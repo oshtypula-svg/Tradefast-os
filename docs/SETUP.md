@@ -40,12 +40,28 @@ pnpm check          # format, lint, typecheck, test, build
 | Web sign-in browser test | `node scripts/e2e/web-auth.cjs <dir>` | Needs the database and the web app on port 3000 (`next start`) |
 | Web company browser test | `node scripts/e2e/web-companies.cjs <dir>` | Needs the database, the API (`wrangler dev`) and the web app on port 3000 |
 | Web security browser test | `node scripts/e2e/web-security.cjs <dir>` | Needs the database, the API and the web app on port 3000. Reads app codes with `scripts/e2e/totp.cjs`. |
+| Other sign-in browser test | `node scripts/e2e/web-other-sign-in.cjs <dir> off` (or `on`) | `off`: the normal web app. `on`: web app started with `AUTH_EXTRA_METHODS=apple,google,passkey` and the mobile export built with `EXPO_PUBLIC_AUTH_EXTRA_METHODS=google,passkey`. Uses Chromium's virtual passkey device. |
 | Mobile sign-in browser test | `node scripts/e2e/mobile-auth.cjs <dir>` | Needs the database, the API and the Expo web export served on port 8082 |
 | Fresh database | `pnpm db:reset` | Re-runs all migrations. Wipes local data. |
 
 `pnpm db:start` prints local keys. Copy the ones you need into untracked
 `.env.local` files (see each app's `.env.example`) or `services/api/.dev.vars`
 (see `.dev.vars.example`). Never commit real values.
+
+## Turning on Apple, Google and passkeys
+
+These are built but off (decision 0011). Each needs two switches: the Auth
+server (`supabase/config.jsonc` locally, the project's Auth settings when
+hosted) and the apps (`AUTH_EXTRA_METHODS` for web, read at run time;
+`EXPO_PUBLIC_AUTH_EXTRA_METHODS` for mobile, read at build time).
+
+| Method | What Alex needs first | Then |
+| --- | --- | --- |
+| Google | A Google Cloud project with an OAuth client (web, iOS, Android) | Set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `..._SECRET`, set `auth.external.google.enabled` to true, add `google` to the apps' lists. |
+| Apple | An Apple Developer account ($99 a year), a Services ID and a key | Set `SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID` (Services ID and bundle id) and `..._SECRET`, set `auth.external.apple.enabled` to true, set `ios.usesAppleSignIn` in `apps/mobile/app.json`, add `apple` to the apps' lists. |
+| Passkeys | A real domain for hosted setups | Locally the Auth server already allows passkeys for `localhost`; open the web app at http://localhost:3000 and add `passkey` to `AUTH_EXTRA_METHODS`. Hosted: set `auth.webauthn.rp_id` and `rp_origins` to the domain. Native iOS and Android passkeys also need the domain linked to the app (associated domains, asset links) and are not built yet. |
+
+Never commit client secrets; they go in environment variables only.
 
 ## Individual checks
 

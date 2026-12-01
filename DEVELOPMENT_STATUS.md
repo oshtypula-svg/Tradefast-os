@@ -6,7 +6,7 @@ hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 7 of 9)
+- [ ] Phase 02: Authentication and company accounts (in progress, step 8 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -263,3 +263,33 @@ hosted infrastructure, paid services or real customer data exist.
   for someone who loses both phone and codes is a process still to define
   (decision 0010).
 - Next: step 8, Apple, Google and passkey sign-in, built and turned off.
+
+### 2026-12-01: Phase 02 step 8, Apple, Google and passkeys (built, off)
+
+- Scope: "Continue with Apple", "Continue with Google" and "Sign in with a
+  passkey" on web and mobile, hidden until turned on (`AUTH_EXTRA_METHODS` on
+  web, `EXPO_PUBLIC_AUTH_EXTRA_METHODS` on mobile) and checked against the Auth
+  server before use. Web: server-side OAuth with PKCE and `/auth/callback`;
+  server-side passkey ceremonies, so tokens never reach page scripts; a
+  Passkeys panel on the Security page to add and remove them. Mobile: native
+  Sign in with Apple on iPhone, the system browser for Google (and Apple
+  elsewhere), a callback screen for the web build, and passkey sign-in in the
+  web build. Local Auth allows passkeys for `localhost`; Apple and Google stay
+  off. New mobile dependencies, each released at least two weeks ago:
+  expo-apple-authentication 58.0.3, expo-crypto 58.0.8, expo-web-browser
+  58.0.8. Decision 0011 records the approach; docs/SETUP.md says how to turn
+  each method on.
+- Tests run and results:
+  - `pnpm check`: passed (API 41, api-client 25, types 6, ui 137, web 9).
+  - `scripts/e2e/web-other-sign-in.cjs off`: 4 of 4 (no buttons while off, a
+    forged callback code refused). `on`: 13 of 13 (buttons show, Google still
+    off on the Auth server explains itself on web and mobile, a passkey is
+    added, signs in on web and in the mobile web build, the owner still enters
+    the app code, a removed passkey no longer works; axe 0 violations).
+  - Regression after switching the mobile client to PKCE: `mobile-auth.cjs`
+    39 of 39, `web-auth.cjs` 24 of 24, `web-companies.cjs` 23 of 23,
+    `web-security.cjs` 29 of 29, `api-smoke.sh` 21 of 21, `pnpm db:test` 66 of 66.
+- Not tested: real Apple and Google sign-in (no accounts yet), native Apple
+  sheet and system-browser sign-in on a phone, native passkeys (not built:
+  they need a hosted domain linked to the app).
+- Next: step 9, the security pass and wrap-up.

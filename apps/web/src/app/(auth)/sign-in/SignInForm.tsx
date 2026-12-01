@@ -9,6 +9,7 @@ import { FormMessage } from "../FormMessage";
 const NOTICES: Record<string, FormState> = {
   link: { error: "That link has expired or was already used. Sign in, or request a new link." },
   session: { notice: "You were signed out on this device. Sign in again to continue." },
+  provider: { error: "That sign-in option isn't available yet. Use your email instead." },
 };
 
 export function SignInForm({ next, reason }: { next: string; reason?: string | undefined }) {

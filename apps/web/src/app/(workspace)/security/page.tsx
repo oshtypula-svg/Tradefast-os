@@ -3,9 +3,15 @@ import { Badge, Button, PageHeader, Panel } from "@tradefast/ui/web";
 import { requiresMfa } from "@tradefast/types";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getTwoStep, getWorkspace, serverApi } from "../../../lib/workspace";
+import { extraSignInMethods } from "../../../lib/env";
+import { getTwoStep, getWorkspace, serverApi, serverAuthFlows } from "../../../lib/workspace";
 import { signOutAction } from "../../(auth)/actions";
-import { removeTwoStepAction, revokeSessionAction } from "../../security/actions";
+import { AddPasskeyButton } from "../../security/AddPasskeyButton";
+import {
+  removePasskeyAction,
+  removeTwoStepAction,
+  revokeSessionAction,
+} from "../../security/actions";
 
 export const metadata: Metadata = { title: "Security" };
 
@@ -13,11 +19,13 @@ const when = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: 
 
 export default async function SecurityPage() {
   const api = await serverApi();
-  const [workspace, twoStep, sessions, codesLeft] = await Promise.all([
+  const passkeysOn = extraSignInMethods().includes("passkey");
+  const [workspace, twoStep, sessions, codesLeft, passkeys] = await Promise.all([
     getWorkspace(),
     getTwoStep(),
     api.sessions(),
     api.recoveryCodesLeft(),
+    passkeysOn ? (await serverAuthFlows()).passkeys().catch(() => null) : Promise.resolve(null),
   ]);
   // Owners and accountants keep at least one app.
   const mustKeep = workspace?.memberships.some((m) => requiresMfa(m.role)) ?? false;
@@ -88,6 +96,43 @@ export default async function SecurityPage() {
             <Link className="tf-security__action" href="/two-step/codes?next=security">
               Make new recovery codes
             </Link>
+          </Panel>
+        )}
+
+        {passkeysOn && (
+          <Panel title="Passkeys">
+            <p className="tf-security__lead">
+              Sign in with your fingerprint, face or screen lock instead of a password.
+            </p>
+            {passkeys === null ? (
+              <p className="tf-security__muted">Can&apos;t load your passkeys right now.</p>
+            ) : (
+              passkeys.length > 0 && (
+                <ul className="tf-security__list">
+                  {passkeys.map((k) => (
+                    <li key={k.id} className="tf-security__row" data-testid="passkey-row">
+                      <span>
+                        <strong>{k.name}</strong>
+                        <br />
+                        <span className="tf-security__muted">
+                          Added {when.format(new Date(k.createdAt))}
+                          {k.lastUsedAt
+                            ? ` · Last used ${when.format(new Date(k.lastUsedAt))}`
+                            : ""}
+                        </span>
+                      </span>
+                      <form action={removePasskeyAction}>
+                        <input type="hidden" name="passkeyId" value={k.id} />
+                        <Button type="submit" variant="ghost" size="sm">
+                          Remove passkey
+                        </Button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+            <AddPasskeyButton />
           </Panel>
         )}
 
