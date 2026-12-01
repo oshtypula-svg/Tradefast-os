@@ -17,3 +17,4 @@ accepted; a later record supersedes it instead.
 | [0010](0010-sessions-and-two-step-sign-in.md) | Signed-in devices and two-step sign-in | Accepted | 2026-12-01 |
 | [0011](0011-apple-google-and-passkeys.md) | Apple, Google and passkey sign-in, built but off | Accepted | 2026-12-01 |
 | [0012](0012-phase-02-security-pass.md) | Phase 02 security pass: sign-in audit, headers and pre-launch items | Accepted | 2026-12-01 |
+| [0013](0013-permissions-model.md) | Permissions: catalog, role templates, custom roles and overrides | Accepted | 2026-12-01 |

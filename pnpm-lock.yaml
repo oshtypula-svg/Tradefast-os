@@ -437,7 +437,15 @@ importers:
 
   packages/offline-sync: {}
 
-  packages/permissions: {}
+  packages/permissions:
+    dependencies:
+      '@tradefast/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
 
   packages/types:
     devDependencies:

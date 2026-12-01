@@ -10,6 +10,13 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:sql": "node scripts/seed-sql.ts"
+  },
+  "dependencies": {
+    "@tradefast/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4"
   }
 }
