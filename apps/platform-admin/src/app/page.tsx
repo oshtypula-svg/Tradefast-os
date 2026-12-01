@@ -1,4 +1,3 @@
-import { colors } from "@tradefast/ui";
 import { APP_NAME } from "../app-info";
 
 export default function Home() {
@@ -8,13 +7,12 @@ export default function Home() {
         minHeight: "100vh",
         display: "grid",
         placeItems: "center",
-        background: colors.obsidian,
-        color: colors.cloud,
-        fontFamily: "system-ui, sans-serif",
+        background: "var(--tf-color-background)",
+        color: "var(--tf-color-text)",
       }}
     >
       <div>
-        <h1 style={{ color: colors.mint }}>{APP_NAME}</h1>
+        <h1 style={{ color: "var(--tf-color-primary)" }}>{APP_NAME}</h1>
         <p>Internal platform administration. Placeholder from Phase 00.</p>
       </div>
     </main>

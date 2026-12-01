@@ -13,3 +13,6 @@ docs/*.md
 prompts
 README.md
 CLAUDE.md
+
+# Generated from design tokens; checked by a test.
+packages/ui/styles/theme.css

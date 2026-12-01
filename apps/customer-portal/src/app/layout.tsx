@@ -1,3 +1,5 @@
+import "@fontsource-variable/inter";
+import "@tradefast/ui/theme.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
