@@ -1,15 +1,7 @@
-/** Error codes the API returns. Clients branch on these, never on messages. */
-export type ErrorCode =
-  | "not_found"
-  | "method_not_allowed"
-  | "unauthenticated"
-  | "invalid_token"
-  | "token_expired"
-  | "company_required"
-  | "invalid_company_id"
-  | "not_a_member"
-  | "upstream_unavailable"
-  | "internal_error";
+import type { ApiErrorCode } from "@tradefast/types";
+
+/** Error codes the API returns; shared with clients via @tradefast/types. */
+export type ErrorCode = ApiErrorCode;
 
 const STATUS: Record<ErrorCode, number> = {
   not_found: 404,

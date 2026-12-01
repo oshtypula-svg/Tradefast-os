@@ -1,8 +1,39 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { TYPES_PACKAGE } from "./index";
+import {
+  COMPANY_ROLES,
+  COMPANY_ROLE_LABELS,
+  HVAC_CATEGORIES,
+  HVAC_CATEGORY_LABELS,
+  MEMBERSHIP_STATUSES,
+} from "./index";
 
-describe("@tradefast/types", () => {
-  it("is wired into the workspace", () => {
-    expect(TYPES_PACKAGE).toBe("@tradefast/types");
+const migrationsDir = join(import.meta.dirname, "../../../supabase/migrations");
+const sql = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(join(migrationsDir, f), "utf8"))
+  .join("\n");
+
+function enumValues(name: string): string[] {
+  const match = new RegExp(`create type public\\.${name} as enum \\(([^)]*)\\)`, "i").exec(sql);
+  if (!match?.[1]) throw new Error(`enum ${name} not found in migrations`);
+  return [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1] as string);
+}
+
+describe("shared types match the database", () => {
+  it("HVAC categories", () => expect([...HVAC_CATEGORIES]).toEqual(enumValues("hvac_category")));
+  it("company roles", () => expect([...COMPANY_ROLES]).toEqual(enumValues("company_role")));
+  it("membership statuses", () =>
+    expect([...MEMBERSHIP_STATUSES]).toEqual(enumValues("membership_status")));
+});
+
+describe("labels", () => {
+  it("every category and role has a label", () => {
+    expect(Object.keys(HVAC_CATEGORY_LABELS)).toEqual([...HVAC_CATEGORIES]);
+    expect(Object.keys(COMPANY_ROLE_LABELS)).toEqual([...COMPANY_ROLES]);
   });
+
+  it("all four HVAC categories are present", () => expect(HVAC_CATEGORIES).toHaveLength(4));
 });

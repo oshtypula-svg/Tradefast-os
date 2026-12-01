@@ -6,7 +6,7 @@ hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 2 of 9)
+- [ ] Phase 02: Authentication and company accounts (in progress, step 3 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -121,3 +121,22 @@ hosted infrastructure, paid services or real customer data exist.
     sign-ups: 8 of 8 checks passed, including each company being refused the other.
 - Not tested: the API on Cloudflare (not deployed; needs approval).
 - Next: step 3, shared validation and API client.
+
+### 2026-12-01: Phase 02 step 3, shared validation and API client
+
+- Scope: `@tradefast/types` (HVAC categories, company roles, API error codes,
+  response types, with a test that they match the database enums);
+  `@tradefast/validation` (sign-up, sign-in, email code, new password,
+  company and company profile rules matching the database limits; passwords
+  at least 10 characters and at most 72 bytes, no composition rules);
+  `@tradefast/api-client` (typed API client and shared sign-in flows on
+  Supabase Auth with friendly, non-revealing error messages). Local Supabase
+  minimum password length raised from 6 to 10 to match. The API now uses the
+  shared types.
+- Tests run and results:
+  - `pnpm check`: passed (19 of 19 lint, typecheck and test; 5 of 5 build).
+  - `@tradefast/api-client` with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+    and `API_URL` set, against the local stack and `wrangler dev`: 14 of 14
+    passed, including real sign-up, sign-in, wrong password, sign-out, an
+    unknown email asking for a code, and `/v1/me` through the API.
+- Next: step 4, web sign-up and sign-in.

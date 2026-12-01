@@ -1,5 +1,89 @@
 /**
- * Shared domain types used by every app and service.
- * Placeholder created in Phase 00. Real implementation starts in Phase 02.
+ * Shared domain types used by every app and service. The lists here must
+ * match the database enums in supabase/migrations (a test checks this).
  */
-export const TYPES_PACKAGE = "@tradefast/types" as const;
+
+/** The four HVAC business categories. All four are first-class. */
+export const HVAC_CATEGORIES = [
+  "residential_service",
+  "installation",
+  "new_construction_remodel",
+  "commercial",
+] as const;
+export type HvacCategory = (typeof HVAC_CATEGORIES)[number];
+
+export const HVAC_CATEGORY_LABELS: Record<HvacCategory, string> = {
+  residential_service: "Residential service",
+  installation: "Installation and replacement",
+  new_construction_remodel: "New construction and remodel",
+  commercial: "Commercial",
+};
+
+/** Roles a person can hold in a company. Permissions per role: Phase 03. */
+export const COMPANY_ROLES = [
+  "owner",
+  "general_manager",
+  "office_manager",
+  "dispatcher",
+  "salesperson",
+  "project_manager",
+  "technician",
+  "installer",
+  "apprentice",
+  "accountant",
+  "subcontractor",
+] as const;
+export type CompanyRole = (typeof COMPANY_ROLES)[number];
+
+export const COMPANY_ROLE_LABELS: Record<CompanyRole, string> = {
+  owner: "Owner",
+  general_manager: "General manager",
+  office_manager: "Office manager",
+  dispatcher: "Dispatcher",
+  salesperson: "Salesperson",
+  project_manager: "Project manager",
+  technician: "Technician",
+  installer: "Installer",
+  apprentice: "Apprentice",
+  accountant: "Accountant",
+  subcontractor: "Subcontractor",
+};
+
+/** Roles that must use MFA (owner decision 2026-12-01, Phase 02 plan). */
+export const MFA_REQUIRED_ROLES: readonly CompanyRole[] = ["owner", "accountant"];
+
+export const MEMBERSHIP_STATUSES = ["active", "suspended", "removed"] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+/** Error codes the API returns. Clients branch on these, never on messages. */
+export const API_ERROR_CODES = [
+  "not_found",
+  "method_not_allowed",
+  "unauthenticated",
+  "invalid_token",
+  "token_expired",
+  "company_required",
+  "invalid_company_id",
+  "not_a_member",
+  "upstream_unavailable",
+  "internal_error",
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export interface Membership {
+  companyId: string;
+  companyName: string;
+  role: CompanyRole;
+}
+
+/** Response of GET /v1/me. */
+export interface Me {
+  user: { id: string; email: string | null; aal: "aal1" | "aal2" };
+  memberships: Membership[];
+}
+
+/** Response of GET /v1/company. */
+export interface CurrentCompany {
+  company: { id: string; name: string };
+  role: CompanyRole;
+}

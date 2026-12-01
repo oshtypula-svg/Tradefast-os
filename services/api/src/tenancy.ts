@@ -1,24 +1,8 @@
 import { ApiError, type ErrorCode } from "./http";
+import type { CompanyRole, Membership } from "@tradefast/types";
 import { isUuid, type Principal } from "./auth";
 
-export type CompanyRole =
-  | "owner"
-  | "general_manager"
-  | "office_manager"
-  | "dispatcher"
-  | "salesperson"
-  | "project_manager"
-  | "technician"
-  | "installer"
-  | "apprentice"
-  | "accountant"
-  | "subcontractor";
-
-export interface Membership {
-  companyId: string;
-  companyName: string;
-  role: CompanyRole;
-}
+export type { CompanyRole, Membership } from "@tradefast/types";
 
 /**
  * Reads data as the signed-in person. Implementations must pass the person's

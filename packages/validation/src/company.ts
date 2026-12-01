@@ -1,0 +1,60 @@
+import { COMPANY_ROLES, HVAC_CATEGORIES } from "@tradefast/types";
+import { z } from "zod";
+
+/** True for IANA time zone names the runtime knows, such as America/Chicago. */
+export function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return value.includes("/") || value === "UTC";
+  } catch {
+    return false;
+  }
+}
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use ${max} characters or fewer`)
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional();
+
+export const hvacCategory = z.enum(HVAC_CATEGORIES);
+export const companyRole = z.enum(COMPANY_ROLES);
+
+/** Limits mirror the checks on public.companies. */
+export const companyName = z
+  .string()
+  .trim()
+  .min(1, "Enter the company name")
+  .max(120, "Use 120 characters or fewer");
+
+export const timeZone = z.string().refine(isTimeZone, "Choose a time zone");
+
+export const categories = z
+  .array(hvacCategory)
+  .min(1, "Choose at least one kind of work")
+  .max(4)
+  .refine((list) => new Set(list).size === list.length, "Each kind of work can be chosen once");
+
+export const createCompanyInput = z.object({ name: companyName, timeZone, categories });
+export type CreateCompanyInput = z.infer<typeof createCompanyInput>;
+
+export const companyProfileInput = z.object({
+  name: companyName,
+  legalName: optionalText(200),
+  timeZone,
+  categories,
+  addressLine1: optionalText(200),
+  addressLine2: optionalText(200),
+  city: optionalText(100),
+  region: optionalText(100),
+  postalCode: optionalText(20),
+  countryCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, "Use a two-letter country code"),
+});
+export type CompanyProfileInput = z.infer<typeof companyProfileInput>;

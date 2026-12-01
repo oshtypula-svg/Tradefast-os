@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import {
+  PASSWORD_MAX_BYTES,
+  companyProfileInput,
+  createCompanyInput,
+  emailCode,
+  fieldErrors,
+  isTimeZone,
+  newPasswordInput,
+  signInInput,
+  signUpInput,
+  utf8Length,
+} from "./index";
+
+describe("sign-up", () => {
+  const good = {
+    displayName: " Avery Stone ",
+    email: " Avery@Example.TEST ",
+    password: "correct horse 1",
+  };
+
+  it("normalizes email and name", () => {
+    expect(signUpInput.parse(good)).toEqual({
+      displayName: "Avery Stone",
+      email: "avery@example.test",
+      password: "correct horse 1",
+    });
+  });
+
+  it("rejects short, space-only and over-long passwords", () => {
+    expect(signUpInput.safeParse({ ...good, password: "short" }).success).toBe(false);
+    expect(signUpInput.safeParse({ ...good, password: "           " }).success).toBe(false);
+    expect(
+      signUpInput.safeParse({ ...good, password: "é".repeat(PASSWORD_MAX_BYTES / 2 + 1) }).success,
+    ).toBe(false);
+    expect(
+      signUpInput.safeParse({ ...good, password: "a".repeat(PASSWORD_MAX_BYTES) }).success,
+    ).toBe(true);
+  });
+
+  it("does not trim passwords", () => {
+    expect(signUpInput.parse({ ...good, password: "  spaced pw  " }).password).toBe(
+      "  spaced pw  ",
+    );
+  });
+
+  it("gives one message per field", () => {
+    const result = signUpInput.safeParse({ displayName: "", email: "nope", password: "x" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(fieldErrors(result.error)).toEqual({
+        displayName: "Enter your name",
+        email: "Enter a valid email address",
+        password: "Use at least 10 characters",
+      });
+    }
+  });
+});
+
+describe("utf8Length", () => {
+  it("counts bytes like UTF-8", () => {
+    expect(utf8Length("abc")).toBe(3);
+    expect(utf8Length("é")).toBe(2);
+    expect(utf8Length("€")).toBe(3);
+    expect(utf8Length("😀")).toBe(4);
+  });
+});
+
+describe("sign-in and recovery", () => {
+  it("accepts any non-empty password on sign-in, so old passwords still work", () => {
+    expect(signInInput.safeParse({ email: "a@b.co", password: "x" }).success).toBe(true);
+    expect(signInInput.safeParse({ email: "a@b.co", password: "" }).success).toBe(false);
+  });
+
+  it("checks that new passwords match", () => {
+    const result = newPasswordInput.safeParse({
+      password: "new password 1",
+      confirm: "new password 2",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(fieldErrors(result.error)).toEqual({ confirm: "Passwords do not match" });
+  });
+
+  it("accepts 6-digit email codes only", () => {
+    expect(emailCode.safeParse(" 123456 ").success).toBe(true);
+    expect(emailCode.safeParse("12345").success).toBe(false);
+    expect(emailCode.safeParse("12345a").success).toBe(false);
+  });
+});
+
+describe("companies", () => {
+  const good = { name: "  North Air  ", timeZone: "America/Chicago", categories: ["commercial"] };
+
+  it("trims the name and keeps the rest", () => {
+    expect(createCompanyInput.parse(good)).toEqual({ ...good, name: "North Air" });
+  });
+
+  it("matches the database limits", () => {
+    expect(createCompanyInput.safeParse({ ...good, name: " " }).success).toBe(false);
+    expect(createCompanyInput.safeParse({ ...good, name: "x".repeat(121) }).success).toBe(false);
+    expect(createCompanyInput.safeParse({ ...good, name: "x".repeat(120) }).success).toBe(true);
+    expect(createCompanyInput.safeParse({ ...good, categories: [] }).success).toBe(false);
+    expect(
+      createCompanyInput.safeParse({ ...good, categories: ["commercial", "commercial"] }).success,
+    ).toBe(false);
+    expect(createCompanyInput.safeParse({ ...good, categories: ["plumbing"] }).success).toBe(false);
+  });
+
+  it("allows all four categories at once", () => {
+    const all = ["residential_service", "installation", "new_construction_remodel", "commercial"];
+    expect(createCompanyInput.safeParse({ ...good, categories: all }).success).toBe(true);
+  });
+
+  it("checks time zones", () => {
+    expect(isTimeZone("America/Chicago")).toBe(true);
+    expect(isTimeZone("UTC")).toBe(true);
+    expect(isTimeZone("Mars/Olympus")).toBe(false);
+    expect(createCompanyInput.safeParse({ ...good, timeZone: "Mars/Olympus" }).success).toBe(false);
+  });
+
+  it("turns empty optional profile fields into null and upper-cases the country", () => {
+    const parsed = companyProfileInput.parse({
+      ...good,
+      city: "  ",
+      countryCode: "us",
+      postalCode: "55802",
+    });
+    expect(parsed.city).toBeNull();
+    expect(parsed.countryCode).toBe("US");
+    expect(parsed.postalCode).toBe("55802");
+  });
+});
