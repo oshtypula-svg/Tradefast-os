@@ -1,14 +1,18 @@
+export * from "./tokens";
+
+import { palette } from "./tokens/palette";
+
 /**
- * Working design tokens from docs/DESIGN_SYSTEM.md. These are not final brand
- * values; Phase 01 replaces them after design approval.
+ * Brand colors kept for the Phase 00 placeholder screens.
+ * @deprecated Use theme roles from `themes` instead.
  */
 export const colors = {
-  obsidian: "#0B1019",
-  mint: "#37E3B2",
-  slate: "#263344",
-  cloud: "#F5F7FA",
-  signalBlue: "#4285FF",
-  amber: "#F4AD45",
+  obsidian: palette.obsidian,
+  mint: palette.mint,
+  slate: palette.slate,
+  cloud: palette.cloud,
+  signalBlue: palette.signalBlue,
+  amber: palette.amber,
 } as const;
 
 export type ColorToken = keyof typeof colors;
