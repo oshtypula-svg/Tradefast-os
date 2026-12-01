@@ -1,4 +1,9 @@
-import { resolvePermissions, type PermissionOverride } from "@tradefast/permissions";
+import {
+  isPermission,
+  resolvePermissions,
+  type CustomRoleSummary,
+  type PermissionOverride,
+} from "@tradefast/permissions";
 import { SignJWT, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Principal } from "./auth";
@@ -96,6 +101,10 @@ const memberChanges: [string, string][] = [];
 const memberRole = (): CompanyRole =>
   (memberChanges.findLast((c) => c[0] === "role")?.[1] as CompanyRole | undefined) ?? "technician";
 
+/** In-memory custom roles, and the request key each was made with. */
+const customRoles = new Map<string, CustomRoleSummary>();
+const roleKeys = new Map<string, string>();
+
 /** In-memory invites, enough to check the API's own rules. */
 const TOKEN = "t".repeat(43);
 const invites = new Map<string, { email: string; role: CompanyRole; key: string }>();
@@ -175,6 +184,27 @@ const fakeTeam: TeamStore = {
   setMemberOverride: async (_t, id, permission, effect) => {
     if (id !== MEMBER) throw new ApiError("member_not_found");
     memberChanges.push(["override", `${permission}=${String(effect)}`]);
+  },
+  roles: async () => [...customRoles.values()],
+  saveRole: async (_t, _c, roleId, input, key) => {
+    if (roleId === null && key) {
+      for (const r of customRoles.values()) if (roleKeys.get(r.id) === key) return r.id;
+    }
+    if ([...customRoles.values()].some((r) => r.name === input.name && r.id !== roleId))
+      throw new ApiError("role_name_taken");
+    const id = roleId ?? crypto.randomUUID();
+    if (roleId && !customRoles.has(roleId)) throw new ApiError("role_not_found");
+    customRoles.set(id, {
+      id,
+      ...input,
+      permissions: input.permissions.filter(isPermission),
+      memberCount: 0,
+    });
+    if (key) roleKeys.set(id, key);
+    return id;
+  },
+  deleteRole: async (_t, _c, id) => {
+    if (!customRoles.delete(id)) throw new ApiError("role_not_found");
   },
 };
 
@@ -977,5 +1007,76 @@ describe("managing the team", () => {
       effect: "maybe",
     });
     expect(effect.status).toBe(422);
+  });
+});
+
+describe("custom roles", () => {
+  const headers = async (sub = AVERY, aal: "aal1" | "aal2" = "aal2") => ({
+    authorization: `Bearer ${await token({ sub, aal })}`,
+    "x-company-id": NORTH,
+    "content-type": "application/json",
+  });
+  const call = (method: string, path: string, h: Record<string, string>, body?: unknown) =>
+    handleRequest(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: h,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      deps,
+    );
+  const role = {
+    name: " Lead tech ",
+    basedOn: "technician",
+    permissions: ["jobs.view", "jobs.edit"],
+    recordScope: "all",
+    limits: { spendMinor: 50000, refundMinor: null, discountBp: 500 },
+  };
+
+  it("lets an owner make a role, once per request key", async () => {
+    const h = { ...(await headers()), "idempotency-key": KEY };
+    const first = await call("POST", "/v1/roles", h, role);
+    expect(first.status).toBe(201);
+    const made = (await first.json()) as { role: { id: string; name: string } };
+    expect(made.role.name).toBe("Lead tech");
+    const again = (await (await call("POST", "/v1/roles", h, role)).json()) as typeof made;
+    expect(again.role.id).toBe(made.role.id);
+  });
+
+  it("needs an idempotency key to make a role", async () => {
+    const res = await call("POST", "/v1/roles", await headers(), { ...role, name: "Other" });
+    expect(res.status).toBe(400);
+  });
+
+  it("refuses a role made from owner", async () => {
+    const h = { ...(await headers()), "idempotency-key": crypto.randomUUID() };
+    const res = await call("POST", "/v1/roles", h, { ...role, basedOn: "owner" });
+    expect(res.status).toBe(422);
+  });
+
+  it("refuses general managers, who lack roles.manage", async () => {
+    const h = { ...(await headers(CASEY, "aal1")), "idempotency-key": crypto.randomUUID() };
+    expect((await call("POST", "/v1/roles", h, role)).status).toBe(403);
+  });
+
+  it("lists roles for anyone who sees the team", async () => {
+    const res = await call("GET", "/v1/roles", await headers(CASEY, "aal1"));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { roles: unknown[] }).roles).toHaveLength(1);
+    const tech = await call("GET", "/v1/roles", await headers(BLAIR, "aal1"));
+    expect(tech.status).toBe(403);
+  });
+
+  it("changes and deletes a role", async () => {
+    const [id] = customRoles.keys();
+    const put = await call("PUT", `/v1/roles/${id}`, await headers(), {
+      ...role,
+      name: "Senior tech",
+    });
+    expect(put.status).toBe(200);
+    expect(((await put.json()) as { role: { name: string } }).role.name).toBe("Senior tech");
+    expect((await call("DELETE", `/v1/roles/${id}`, await headers())).status).toBe(204);
+    expect((await call("DELETE", `/v1/roles/${id}`, await headers())).status).toBe(404);
+    expect((await call("PUT", "/v1/roles/nope", await headers(), role)).status).toBe(404);
   });
 });

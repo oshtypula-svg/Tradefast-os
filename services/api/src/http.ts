@@ -26,6 +26,8 @@ const STATUS: Record<ErrorCode, number> = {
   already_invited: 409,
   invite_not_found: 404,
   member_not_found: 404,
+  role_not_found: 404,
+  role_name_taken: 409,
   // 410: the link was used, cancelled or expired.
   invite_closed: 410,
   invite_wrong_account: 403,

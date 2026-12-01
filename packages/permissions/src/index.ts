@@ -39,6 +39,25 @@ export interface CustomRoleDefinition {
   limits: RoleLimits;
 }
 
+/** A custom role as the role list shows it, with how many people have it. */
+export interface CustomRoleSummary extends CustomRoleDefinition {
+  memberCount: number;
+}
+
+/**
+ * Custom roles a person may give others: those whose permissions they all
+ * have (owners: all). The database applies the same rule.
+ */
+export function grantableCustomRoles<T extends CustomRoleDefinition>(
+  effective: EffectivePermissions | null | undefined,
+  roles: readonly T[],
+): T[] {
+  if (!effective) return [];
+  if (effective.role === "owner" && effective.twoStepSatisfied) return [...roles];
+  const mine = new Set(effective.permissions);
+  return roles.filter((r) => r.permissions.every((p) => mine.has(p)));
+}
+
 /** What one person may do in one company, as the API returns it. */
 export interface EffectivePermissions {
   role: CompanyRole;

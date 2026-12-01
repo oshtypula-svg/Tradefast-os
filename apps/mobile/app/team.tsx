@@ -1,6 +1,11 @@
 import { ApiClientError } from "@tradefast/api-client";
-import { can, grantableRoles } from "@tradefast/permissions";
-import { COMPANY_ROLE_LABELS, type CompanyRole, type TeamOverview } from "@tradefast/types";
+import {
+  can,
+  grantableCustomRoles,
+  grantableRoles,
+  type CustomRoleSummary,
+} from "@tradefast/permissions";
+import { COMPANY_ROLE_LABELS, type TeamOverview } from "@tradefast/types";
 import { Badge, Button, Card, EmptyState, ListRow, Text, TextField } from "@tradefast/ui/native";
 import { fieldErrors, inviteInput } from "@tradefast/validation";
 import { router, useFocusEffect } from "expo-router";
@@ -9,7 +14,7 @@ import { Share, View } from "react-native";
 import { AuthScreen, FormMessage } from "../src/auth/AuthScreen";
 import { useSession } from "../src/auth/session";
 import { api, newRequestKey, useCompany } from "../src/company/CompanyContext";
-import { RolePicker } from "../src/team/RolePicker";
+import { RolePicker, type RoleChoice } from "../src/team/RolePicker";
 
 const MESSAGES: Partial<Record<string, string>> = {
   seat_limit_reached: "Every seat on your plan is in use. Subcontractors don't use a seat.",
@@ -27,7 +32,8 @@ export default function Team() {
   const [team, setTeam] = useState<TeamOverview | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<CompanyRole>("technician");
+  const [role, setRole] = useState<RoleChoice>({ role: "technician", customRoleId: null });
+  const [customRoles, setCustomRoles] = useState<CustomRoleSummary[]>([]);
   const [requestKey, setRequestKey] = useState(newRequestKey);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +50,10 @@ export default function Team() {
         setLoadError(false);
       })
       .catch(() => setLoadError(true));
+    api
+      .roles(companyId)
+      .then(setCustomRoles)
+      .catch(() => setCustomRoles([]));
   }, [companyId, access]);
   // Loads on open, and again when coming back after changing someone.
   useFocusEffect(load);
@@ -63,7 +73,7 @@ export default function Team() {
   }
 
   const invite = async () => {
-    const parsed = inviteInput.safeParse({ email, role });
+    const parsed = inviteInput.safeParse({ email, ...role });
     setFields(parsed.success ? {} : fieldErrors(parsed.error));
     setError(null);
     setNotice(null);
@@ -128,7 +138,12 @@ export default function Team() {
               autoComplete="off"
               error={fields["email"]}
             />
-            <RolePicker roles={roles} value={role} onChange={setRole} />
+            <RolePicker
+              roles={roles}
+              customRoles={grantableCustomRoles(access, customRoles)}
+              value={role}
+              onChange={setRole}
+            />
             <Button fullWidth loading={busy} onPress={() => void invite()}>
               Send invite
             </Button>
@@ -178,7 +193,10 @@ export default function Team() {
             <ListRow
               key={i.id}
               title={i.email}
-              subtitle={COMPANY_ROLE_LABELS[i.role]}
+              subtitle={
+                customRoles.find((c) => c.id === i.customRoleId)?.name ??
+                COMPANY_ROLE_LABELS[i.role]
+              }
               trailing={
                 can(access, "team.invite") ? (
                   <Button

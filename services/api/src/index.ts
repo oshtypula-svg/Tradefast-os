@@ -11,6 +11,7 @@ import {
   fieldErrors,
   inviteInput,
   inviteTokenInput,
+  customRoleInput,
   memberOverrideInput,
   memberUpdateInput,
   permissionKey,
@@ -325,6 +326,44 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       return json({ member }, ctx.requestId);
     },
   },
+  // The company's own roles. Anyone who sees the team sees them; only
+  // roles.manage makes, changes or deletes them.
+  "/v1/roles": {
+    GET: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.view");
+      const roles = await ctx.deps.team.roles(token, membership.companyId);
+      return json({ roles }, ctx.requestId);
+    },
+    POST: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "roles.manage");
+      const key = idempotencyKey(ctx.request);
+      const input = await parseBody(ctx, customRoleInput);
+      const id = await ctx.deps.team.saveRole(token, membership.companyId, null, input, key);
+      return json(
+        { role: await findRole(ctx, token, membership.companyId, id) },
+        ctx.requestId,
+        201,
+      );
+    },
+  },
+  "/v1/roles/:id": {
+    PUT: async (ctx, params) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "roles.manage");
+      const id = roleId(params);
+      const input = await parseBody(ctx, customRoleInput);
+      await ctx.deps.team.saveRole(token, membership.companyId, id, input, null);
+      return json({ role: await findRole(ctx, token, membership.companyId, id) }, ctx.requestId);
+    },
+    DELETE: async (ctx, params) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "roles.manage");
+      await ctx.deps.team.deleteRole(token, membership.companyId, roleId(params));
+      return new Response(null, { status: 204, headers: { "x-request-id": ctx.requestId } });
+    },
+  },
   // What an invite link is for. No sign-in: the token is the secret.
   "/v1/invites/preview": {
     POST: async (ctx) => {
@@ -353,6 +392,18 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
 };
 
 /** Exact paths first, then patterns with one :param segment. */
+function roleId(params: Record<string, string>): string {
+  const id = params["id"] ?? "";
+  if (!isUuid(id)) throw new ApiError("role_not_found");
+  return id.toLowerCase();
+}
+
+async function findRole(ctx: Context, token: string, companyId: string, id: string) {
+  const role = (await ctx.deps.team.roles(token, companyId)).find((r) => r.id === id);
+  if (!role) throw new ApiError("role_not_found");
+  return role;
+}
+
 function memberId(params: Record<string, string>): string {
   const id = params["id"] ?? "";
   if (!isUuid(id)) throw new ApiError("member_not_found");

@@ -78,6 +78,8 @@ export const API_ERROR_CODES = [
   "invite_closed",
   "invite_wrong_account",
   "member_not_found",
+  "role_not_found",
+  "role_name_taken",
   "upstream_unavailable",
   "internal_error",
 ] as const;

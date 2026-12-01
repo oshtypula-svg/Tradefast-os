@@ -13,10 +13,11 @@ import type {
 import type {
   CompanyProfileInput,
   CreateCompanyInput,
+  CustomRoleInput,
   InviteInput,
   MemberUpdateInput,
 } from "@tradefast/validation";
-import type { EffectivePermissions } from "@tradefast/permissions";
+import type { CustomRoleSummary, EffectivePermissions } from "@tradefast/permissions";
 import { API_ERROR_CODES } from "@tradefast/types";
 
 /** A company with what the caller may do in it. */
@@ -97,6 +98,17 @@ export interface ApiClient {
     permission: string,
     effect: "grant" | "deny" | null,
   ): Promise<MemberAccess>;
+  /** The company's own roles. Needs team.view. */
+  roles(companyId: string): Promise<CustomRoleSummary[]>;
+  /** Makes a role. Pass the same requestKey when retrying. Needs roles.manage. */
+  createRole(
+    companyId: string,
+    input: CustomRoleInput,
+    requestKey: string,
+  ): Promise<CustomRoleSummary>;
+  updateRole(companyId: string, roleId: string, input: CustomRoleInput): Promise<CustomRoleSummary>;
+  /** Deletes a role; its people keep the built-in role it was made from. */
+  deleteRole(companyId: string, roleId: string): Promise<void>;
 }
 
 interface RequestOptions {
@@ -223,5 +235,26 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           { method: "PUT", companyId, body: { effect } },
         )
       ).member,
+    roles: async (companyId) =>
+      (await request<{ roles: CustomRoleSummary[] }>("/v1/roles", { companyId })).roles,
+    createRole: async (companyId, input, requestKey) =>
+      (
+        await request<{ role: CustomRoleSummary }>("/v1/roles", {
+          method: "POST",
+          companyId,
+          body: input,
+          idempotencyKey: requestKey,
+        })
+      ).role,
+    updateRole: async (companyId, roleId, input) =>
+      (
+        await request<{ role: CustomRoleSummary }>(`/v1/roles/${encodeURIComponent(roleId)}`, {
+          method: "PUT",
+          companyId,
+          body: input,
+        })
+      ).role,
+    deleteRole: (companyId, roleId) =>
+      request<void>(`/v1/roles/${encodeURIComponent(roleId)}`, { method: "DELETE", companyId }),
   };
 }

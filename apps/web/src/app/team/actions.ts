@@ -2,7 +2,15 @@
 
 import { ApiClientError } from "@tradefast/api-client";
 import { isPermission } from "@tradefast/permissions";
-import { fieldErrors, inviteInput, inviteToken, memberUpdateInput } from "@tradefast/validation";
+import {
+  customRoleInput,
+  fieldErrors,
+  inviteInput,
+  inviteToken,
+  memberUpdateInput,
+  parseMoneyToMinor,
+  parsePercentToBp,
+} from "@tradefast/validation";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -23,7 +31,15 @@ const MESSAGES: Partial<Record<string, string>> = {
   not_allowed: "You can't invite someone to that role.",
   invite_not_found: "That invite is gone. Refresh the page.",
   member_not_found: "That person is no longer on the team. Refresh the page.",
+  role_not_found: "That role was deleted. Refresh the page.",
+  role_name_taken: "Another role already has that name.",
 };
+
+/** A role choice from a form: "technician" or "technician:<custom role id>". */
+function splitRole(value: string): { role: string; customRoleId: string | null } {
+  const [role = "", custom] = value.split(":");
+  return { role, customRoleId: custom || null };
+}
 
 const MEMBER_MESSAGES: Partial<Record<string, string>> = {
   ...MESSAGES,
@@ -63,7 +79,7 @@ async function currentCompanyId(): Promise<string> {
 /** Invites someone; the link is shown so it can also be shared another way. */
 export async function inviteAction(_prev: FormState, form: FormData): Promise<FormState> {
   const values = { email: text(form, "email"), role: text(form, "role") };
-  const parsed = inviteInput.safeParse(values);
+  const parsed = inviteInput.safeParse({ email: values.email, ...splitRole(values.role) });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
   const requestKey = text(form, "requestKey");
   let sent;
@@ -139,7 +155,7 @@ export async function updateMemberAction(_prev: FormState, form: FormData): Prom
   const id = text(form, "membershipId");
   const values = { role: text(form, "role"), recordScope: text(form, "recordScope") };
   const parsed = memberUpdateInput.safeParse({
-    role: values.role,
+    ...splitRole(values.role),
     recordScope: values.recordScope === "" ? null : values.recordScope,
   });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
@@ -207,4 +223,75 @@ export async function saveOverridesAction(_prev: FormState, form: FormData): Pro
   return {
     notice: changes.length === 1 ? "1 permission saved." : `${changes.length} permissions saved.`,
   };
+}
+
+/**
+ * Makes or changes a custom role. Amounts are typed in dollars and percent and
+ * stored as cents and basis points.
+ */
+export async function saveRoleAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const roleId = text(form, "roleId");
+  const values = {
+    name: text(form, "name"),
+    basedOn: text(form, "basedOn"),
+    recordScope: text(form, "recordScope"),
+    spend: text(form, "spend"),
+    refund: text(form, "refund"),
+    discount: text(form, "discount"),
+    permissions: text(form, "permissions"),
+  };
+  const spend = parseMoneyToMinor(values.spend);
+  const refund = parseMoneyToMinor(values.refund);
+  const discount = parsePercentToBp(values.discount);
+  const amountErrors: Record<string, string> = {};
+  if (!spend.ok) amountErrors["spend"] = "Enter an amount like 500 or 499.99";
+  if (!refund.ok) amountErrors["refund"] = "Enter an amount like 500 or 499.99";
+  if (!discount.ok) amountErrors["discount"] = "Enter a percent from 0 to 100";
+  let permissions: unknown;
+  try {
+    permissions = JSON.parse(values.permissions || "[]");
+  } catch {
+    permissions = null;
+  }
+  const parsed = customRoleInput.safeParse({
+    name: values.name,
+    basedOn: values.basedOn,
+    recordScope: values.recordScope,
+    permissions,
+    limits: {
+      spendMinor: spend.ok ? spend.value : null,
+      refundMinor: refund.ok ? refund.value : null,
+      discountBp: discount.ok ? discount.value : null,
+    },
+  });
+  if (!parsed.success || Object.keys(amountErrors).length > 0) {
+    return {
+      fields: { ...(parsed.success ? {} : fieldErrors(parsed.error)), ...amountErrors },
+      values,
+    };
+  }
+  const api = await serverApi();
+  const companyId = await currentCompanyId();
+  try {
+    if (roleId) await api.updateRole(companyId, roleId, parsed.data);
+    else await api.createRole(companyId, parsed.data, text(form, "requestKey"));
+  } catch (error) {
+    return memberError(error, values);
+  }
+  revalidatePath("/team", "layout");
+  redirect(`/team/roles?saved=${encodeURIComponent(parsed.data.name)}`);
+}
+
+/** Deletes a custom role; its people keep the built-in role. */
+export async function deleteRoleAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (text(form, "confirm") !== "yes") return { error: "Confirm first." };
+  try {
+    await (await serverApi()).deleteRole(await currentCompanyId(), text(form, "roleId"));
+  } catch (error) {
+    if (!(error instanceof ApiClientError && error.code === "role_not_found")) {
+      return memberError(error, {});
+    }
+  }
+  revalidatePath("/team", "layout");
+  redirect("/team/roles?deleted=1");
 }

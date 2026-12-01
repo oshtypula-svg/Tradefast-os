@@ -1,15 +1,15 @@
 "use client";
 
-import { COMPANY_ROLE_LABELS, type CompanyRole } from "@tradefast/types";
 import { Button, Select, TextField } from "@tradefast/ui/web";
 import { useActionState, useMemo } from "react";
 import type { FormState } from "../(auth)/actions";
 import { FormMessage } from "../(auth)/FormMessage";
 import { inviteAction } from "./actions";
 import { InviteLink } from "./InviteLink";
+import type { RoleOption } from "./roleOptions";
 
 /** Invite by email with a role. Only roles the person may give are offered. */
-export function InviteForm({ roles }: { roles: CompanyRole[] }) {
+export function InviteForm({ roles }: { roles: RoleOption[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(inviteAction, {});
   // One key per answer from the server: a submit retried after a network
   // failure keeps its key, so it never makes two invites.
@@ -34,9 +34,10 @@ export function InviteForm({ roles }: { roles: CompanyRole[] }) {
           label="Role"
           name="role"
           defaultValue={
-            state.values?.["role"] ?? (roles.includes("technician") ? "technician" : roles[0])
+            state.values?.["role"] ??
+            (roles.some((r) => r.value === "technician") ? "technician" : roles[0]?.value)
           }
-          options={roles.map((r) => ({ value: r, label: COMPANY_ROLE_LABELS[r] }))}
+          options={roles}
           error={state.fields?.["role"]}
         />
       </div>

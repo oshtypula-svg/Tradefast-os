@@ -1,5 +1,5 @@
 import { ApiClientError, type ApiClient } from "@tradefast/api-client";
-import { can, grantableRoles } from "@tradefast/permissions";
+import { can, grantableCustomRoles, grantableRoles } from "@tradefast/permissions";
 import { COMPANY_ROLE_LABELS, type MemberAccess } from "@tradefast/types";
 import { Badge, EmptyState, PageHeader, Panel } from "@tradefast/ui/web";
 import type { Metadata } from "next";
@@ -9,6 +9,7 @@ import { getAccess, getWorkspace, serverApi } from "../../../../lib/workspace";
 import { MemberPermissions } from "../../../team/MemberPermissions";
 import { MemberRoleForm } from "../../../team/MemberRoleForm";
 import { MemberStatusForm } from "../../../team/MemberStatusForm";
+import { roleOptions, roleValue } from "../../../team/roleOptions";
 
 export const metadata: Metadata = { title: "Team member" };
 
@@ -43,15 +44,24 @@ export default async function MemberPage({
     );
   }
   const api = await serverApi();
-  const [member, team] = await Promise.all([
+  const [member, team, customRoles] = await Promise.all([
     loadMember(api, companyId, membershipId),
     api.team(companyId),
+    api.roles(companyId),
   ]);
   const person = team.members.find((m) => m.membershipId === member.membershipId);
   if (!person) notFound();
   const name = person.displayName || person.email;
   const self = person.userId === workspace.user.id;
-  const roles = grantableRoles(access);
+  const current = roleValue(member.role, member.customRoleId);
+  const roles = roleOptions(grantableRoles(access), grantableCustomRoles(access, customRoles));
+  if (!roles.some((r) => r.value === current)) {
+    roles.unshift({
+      value: current,
+      label: member.customRoleName ?? COMPANY_ROLE_LABELS[member.role],
+      disabled: true,
+    });
+  }
   // Only owners manage owners; others can't change someone with more access.
   const manageable = !self && (member.role !== "owner" || access.role === "owner");
   return (
@@ -80,7 +90,7 @@ export default async function MemberPage({
           <Panel title="Role">
             <MemberRoleForm
               membershipId={member.membershipId}
-              role={member.role}
+              role={current}
               recordScope={member.recordScope}
               roleRecordScope={member.roleRecordScope}
               roles={roles}
