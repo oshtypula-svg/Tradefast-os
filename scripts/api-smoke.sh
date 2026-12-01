@@ -77,6 +77,11 @@ expect "own company after two-step sign-in" 200 "$API/v1/company" -H "authorizat
 expect "other company" 404 "$API/v1/company" -H "authorization: Bearer $TA" -H "x-company-id: $SOUTH"
 expect "other company, other way" 404 "$API/v1/company" -H "authorization: Bearer $TB" -H "x-company-id: $NORTH"
 expect "no company id" 400 "$API/v1/company" -H "authorization: Bearer $TA"
+expect "own permissions" 200 "$API/v1/permissions" -H "authorization: Bearer $TA" -H "x-company-id: $NORTH"
+expect "permissions in another company" 404 "$API/v1/permissions" -H "authorization: Bearer $TA" -H "x-company-id: $SOUTH"
+perms=$(curl -s "$API/v1/permissions" -H "authorization: Bearer $TA" -H "x-company-id: $NORTH" |
+  node -e 'process.stdin.on("data",d=>{const a=JSON.parse(d).access;process.stdout.write(a.role+" "+a.permissions.includes("roles.manage"))})')
+if [ "$perms" = "owner true" ]; then echo "ok   the owner has every permission"; else echo "FAIL owner permissions: $perms"; fail=1; fi
 expect "garbage token" 401 "$API/v1/me" -H "authorization: Bearer a.b.c"
 expect "create without a key" 400 -X POST "$API/v1/companies" -H "authorization: Bearer $TA" \
   -H "content-type: application/json" -d '{"name":"x","timeZone":"UTC","categories":["commercial"]}'

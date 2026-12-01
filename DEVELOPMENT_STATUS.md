@@ -10,7 +10,7 @@ or real customer data exist.
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
 - [ ] Phase 02: Authentication and company accounts (built, steps 1–9 in PRs #10–#18, awaiting merge)
-- [ ] Phase 03: Permissions onboarding workspaces (in progress, step 1 built)
+- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–2 built)
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
 - [ ] Phase 06: Scheduling dispatch
@@ -356,3 +356,25 @@ or real customer data exist.
   - `pnpm e2e`: 209 of 209 (no Phase 02 behaviour changed).
 - Not tested: nothing in the apps uses permissions yet (step 2).
 - Next: step 2, API and app permission checks.
+
+### 2026-12-01: Phase 03 step 2, API and app permission checks
+
+- Scope: the API loads the caller's permissions from the database
+  (`my_permissions`) with every company request, refuses early with
+  `not_allowed`, and returns them with the company and at
+  `GET /v1/permissions`. Editing the company profile now needs
+  `company.edit` instead of a fixed role list (`COMPANY_PROFILE_EDITORS` is
+  gone). The API client has `permissions()`; the web app loads them once per
+  request into `usePermissions()`, and the mobile app keeps them in the
+  company context with its own `usePermissions()`. The mobile company card
+  shows a custom role's name when the person has one.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - API unit tests: 47 of 47 (new: permissions returned and scoped to the
+    company; a general manager whose `company.edit` was denied is refused;
+    unknown permissions from a newer database are dropped).
+  - `pnpm e2e`: API smoke 24 (3 new), and every browser test as before:
+    212 of 212.
+- Not tested: a non-owner in the browser (no way to add one until
+  invitations in step 3, which adds those browser tests).
+- Next: step 3, team invitations.

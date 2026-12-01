@@ -16,6 +16,7 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
     "@tradefast/api-client": "workspace:*",
+    "@tradefast/permissions": "workspace:*",
     "@tradefast/types": "workspace:*",
     "@tradefast/ui": "workspace:*",
     "@tradefast/validation": "workspace:*",

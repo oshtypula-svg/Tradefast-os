@@ -6,7 +6,7 @@ import { useCompany } from "./CompanyContext";
 
 /** The company in use, the others to switch to, and adding one. */
 export function CompanySection() {
-  const { current, memberships, switchTo } = useCompany();
+  const { current, memberships, switchTo, access } = useCompany();
   if (!current) return null;
   const others = memberships.filter((m) => m.companyId !== current.companyId);
   return (
@@ -17,7 +17,9 @@ export function CompanySection() {
             Company
           </Text>
           <Text variant="heading">{current.companyName}</Text>
-          <Text color="textMuted">{COMPANY_ROLE_LABELS[current.role]}</Text>
+          <Text color="textMuted" testID="company-role">
+            {access?.customRoleName ?? COMPANY_ROLE_LABELS[current.role]}
+          </Text>
         </View>
         {others.length > 0 ? (
           <View>

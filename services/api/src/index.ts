@@ -3,7 +3,8 @@
  * verified Supabase access token. Company routes also need X-Company-Id, and
  * the server confirms membership before anything else runs.
  */
-import { COMPANY_PROFILE_EDITORS, requiresMfa } from "@tradefast/types";
+import type { EffectivePermissions } from "@tradefast/permissions";
+import { requiresMfa } from "@tradefast/types";
 import {
   companyProfileInput,
   createCompanyInput,
@@ -19,6 +20,7 @@ import { ApiError, errorResponse, json, preflight, readJson, withCors } from "./
 import {
   requestedCompanyId,
   requireMembership,
+  requirePermission,
   supabaseMembershipStore,
   type Membership,
   type MembershipStore,
@@ -54,15 +56,22 @@ async function authenticate(ctx: Context): Promise<{ principal: Principal; token
   return { principal, token };
 }
 
-async function authenticateForCompany(
-  ctx: Context,
-): Promise<{ principal: Principal; token: string; membership: Membership }> {
+async function authenticateForCompany(ctx: Context): Promise<{
+  principal: Principal;
+  token: string;
+  membership: Membership;
+  access: EffectivePermissions;
+}> {
   const { principal, token } = await authenticate(ctx);
   const companyId = requestedCompanyId(ctx.request);
   const membership = await requireMembership(ctx.deps.memberships, principal, token, companyId);
   // Owners and accountants work in the company only after two-step sign-in.
   if (requiresMfa(membership.role) && principal.aal !== "aal2") throw new ApiError("mfa_required");
-  return { principal, token, membership };
+  // The database works out the permissions; the API refuses early, and the
+  // database's own policies check again.
+  const access = await ctx.deps.memberships.permissions(token, companyId);
+  if (!access) throw new ApiError("not_a_member");
+  return { principal, token, membership, access };
 }
 
 async function parseBody<T extends z.ZodType>(ctx: Context, schema: T): Promise<z.infer<T>> {
@@ -149,27 +158,33 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       const input = await parseBody(ctx, createCompanyInput);
       const id = await ctx.deps.companies.create(token, input, key);
       const company = await ctx.deps.companies.get(token, id);
-      if (!company) throw new ApiError("upstream_unavailable");
-      return json({ company, role: "owner" }, ctx.requestId, 201);
+      const access = await ctx.deps.memberships.permissions(token, id);
+      if (!company || !access) throw new ApiError("upstream_unavailable");
+      return json({ company, role: "owner", access }, ctx.requestId, 201);
     },
   },
   // The company named in X-Company-Id, if the caller belongs to it.
   "/v1/company": {
     GET: async (ctx) => {
-      const { token, membership } = await authenticateForCompany(ctx);
+      const { token, membership, access } = await authenticateForCompany(ctx);
       const company = await ctx.deps.companies.get(token, membership.companyId);
       if (!company) throw new ApiError("not_a_member");
-      return json({ company, role: membership.role }, ctx.requestId);
+      return json({ company, role: membership.role, access }, ctx.requestId);
     },
     PATCH: async (ctx) => {
-      const { token, membership } = await authenticateForCompany(ctx);
-      if (!(COMPANY_PROFILE_EDITORS as readonly string[]).includes(membership.role)) {
-        throw new ApiError("not_allowed");
-      }
+      const { token, membership, access } = await authenticateForCompany(ctx);
+      requirePermission(access, "company.edit");
       const input = await parseBody(ctx, companyProfileInput);
       const company = await ctx.deps.companies.update(token, membership.companyId, input);
       if (!company) throw new ApiError("not_allowed");
-      return json({ company, role: membership.role }, ctx.requestId);
+      return json({ company, role: membership.role, access }, ctx.requestId);
+    },
+  },
+  // What the caller may do in the company named in X-Company-Id.
+  "/v1/permissions": {
+    GET: async (ctx) => {
+      const { access } = await authenticateForCompany(ctx);
+      return json({ access }, ctx.requestId);
     },
   },
 };

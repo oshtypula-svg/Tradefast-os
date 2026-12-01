@@ -5,6 +5,7 @@ import {
   type ApiClient,
   type TwoStepStatus,
 } from "@tradefast/api-client";
+import type { EffectivePermissions } from "@tradefast/permissions";
 import type { Membership } from "@tradefast/types";
 import { cookies } from "next/headers";
 import { cache } from "react";
@@ -74,3 +75,12 @@ export async function rememberCompany(companyId: string): Promise<void> {
     maxAge: 60 * 60 * 24 * 365,
   });
 }
+
+/**
+ * What the person may do in the company in use, once per request. Call it
+ * only after two-step sign-in where the role needs it (the API refuses
+ * otherwise).
+ */
+export const getAccess = cache(async (companyId: string): Promise<EffectivePermissions> =>
+  (await serverApi()).permissions(companyId),
+);

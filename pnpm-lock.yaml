@@ -258,6 +258,9 @@ importers:
       '@tradefast/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@tradefast/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@tradefast/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -374,6 +377,9 @@ importers:
       '@tradefast/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@tradefast/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@tradefast/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -416,6 +422,9 @@ importers:
       '@supabase/supabase-js':
         specifier: 2.119.0
         version: 2.119.0
+      '@tradefast/permissions':
+        specifier: workspace:*
+        version: link:../permissions
       '@tradefast/types':
         specifier: workspace:*
         version: link:../types
@@ -511,6 +520,9 @@ importers:
 
   services/api:
     dependencies:
+      '@tradefast/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@tradefast/types':
         specifier: workspace:*
         version: link:../../packages/types
