@@ -2,13 +2,15 @@
 
 Phases 00 and 01 merged. Phase 02 (authentication and company accounts) is
 built: all 9 steps are in stacked PRs #10 to #18, waiting for the owner to
-merge. Phases 03 to 19 not started. No hosted infrastructure, paid services
+merge. Phase 03 (permissions, onboarding and workspaces) is being built with
+the plan's defaults, in stacked PRs on top of Phase 02. Phases 04 to 19 not
+started. No hosted infrastructure, paid services
 or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
 - [ ] Phase 02: Authentication and company accounts (built, steps 1–9 in PRs #10–#18, awaiting merge)
-- [ ] Phase 03: Permissions onboarding workspaces
+- [ ] Phase 03: Permissions onboarding workspaces (in progress, step 1 built)
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
 - [ ] Phase 06: Scheduling dispatch
@@ -327,3 +329,30 @@ or real customer data exist.
   theme on mobile screens other than the style guide, a penetration test.
 - Next: owner review and merge of PRs #10 to #18, in order, then the Phase 03 plan
   (permissions, onboarding, team invites) for approval.
+
+### 2026-12-01: Phase 03 step 1, permission catalog and role templates
+
+- Plan: https://claude.ai/artifact/Vnkq75jYKZYiK3C6t51h5A. The owner asked to
+  keep going without steps from them, so it is built with the plan's
+  defaults; the plan is not yet formally approved.
+- Scope: a catalog of 55 permissions (action, record and money) and a
+  template for each of the eleven roles in `@tradefast/permissions`, seeded
+  into the database; custom roles and per-person grant and deny overrides
+  (stored and checked; screens in steps 4 and 5); record scope and money
+  limits; `private.can()` and `public.my_permissions()`; the company profile
+  and team list policies now use permissions. Decision 0013.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 107 of 107 (32 new in permissions.test.sql: every role
+    gets its template, owners and accountants need two-step sign-in, denies
+    win, grants add, owners can't be limited, overrides and custom roles
+    can't point into another company, custom roles replace the template and
+    fit only their built-in role, changes are audited, signed-out sessions
+    can do nothing). One Phase 02 test counted failed sign-ins across the
+    whole database; it now counts only its own account.
+  - `pnpm --filter @tradefast/permissions test`: 12 of 12, including the
+    check that the migration matches the catalog.
+  - `pnpm db:rollback-test` and `supabase db lint`: passed.
+  - `pnpm e2e`: 209 of 209 (no Phase 02 behaviour changed).
+- Not tested: nothing in the apps uses permissions yet (step 2).
+- Next: step 2, API and app permission checks.

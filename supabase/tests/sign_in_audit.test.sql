@@ -32,8 +32,8 @@ select is((select count(*)::int from audit.events where action = 'sign_in.failed
   and actor_user_id = 'd4000000-0000-0000-0000-0000000000d4'), 1, 'a wrong password is audited');
 select private.hook_password_verification_attempt(
   '{"user_id":"d4000000-0000-0000-0000-0000000000d4","valid":true}'::jsonb);
-select is((select count(*)::int from audit.events where action = 'sign_in.failed'), 1,
-  'a right password adds nothing');
+select is((select count(*)::int from audit.events where action = 'sign_in.failed'
+  and actor_user_id = 'd4000000-0000-0000-0000-0000000000d4'), 1, 'a right password adds nothing');
 select private.hook_mfa_verification_attempt(
   '{"user_id":"d4000000-0000-0000-0000-0000000000d4","factor_id":"f6000000-0000-0000-0000-0000000000f6","valid":false}'::jsonb);
 select is((select count(*)::int from audit.events where action = 'two_step.failed'
