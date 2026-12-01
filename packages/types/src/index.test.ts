@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   COMPANY_ROLES,
+  parseSignInMethods,
   COMPANY_ROLE_LABELS,
   HVAC_CATEGORIES,
   HVAC_CATEGORY_LABELS,
@@ -36,4 +37,12 @@ describe("labels", () => {
   });
 
   it("all four HVAC categories are present", () => expect(HVAC_CATEGORIES).toHaveLength(4));
+});
+
+describe("extra sign-in methods", () => {
+  it("reads a comma-separated list and ignores unknown names", () => {
+    expect(parseSignInMethods(undefined)).toEqual([]);
+    expect(parseSignInMethods("")).toEqual([]);
+    expect(parseSignInMethods(" Passkey, google ,facebook")).toEqual(["google", "passkey"]);
+  });
 });

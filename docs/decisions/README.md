@@ -15,3 +15,4 @@ accepted; a later record supersedes it instead.
 | [0008](0008-tenant-data-model-and-security.md) | Tenant data model and database security | Accepted | 2026-12-01 |
 | [0009](0009-company-context-and-retry-safe-creates.md) | Company in use, and retry-safe creates | Accepted | 2026-12-01 |
 | [0010](0010-sessions-and-two-step-sign-in.md) | Signed-in devices and two-step sign-in | Accepted | 2026-12-01 |
+| [0011](0011-apple-google-and-passkeys.md) | Apple, Google and passkey sign-in, built but off | Accepted | 2026-12-01 |

@@ -191,7 +191,12 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["http://127.0.0.1:3000/**", "http://localhost:3000/**"],
+    "additional_redirect_urls": [
+      "http://127.0.0.1:3000/**",
+      "http://localhost:3000/**",
+      "http://localhost:8082/**",
+      "tradefast://**",
+    ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -215,17 +220,19 @@
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
 
-    // Configure passkey sign-ins.
-    // "passkey": {
-    //   "enabled": false
-    // },
-
-    // Configure WebAuthn relying party settings (required when passkey is enabled).
-    // "webauthn": {
-    //   "rp_display_name": "Supabase",
-    //   "rp_id": "localhost",
-    //   "rp_origins": ["http://127.0.0.1:3000"]
-    // },
+    // Passkeys (Phase 02 step 8). On in the local stack only, so the flow can
+    // be tested with a virtual authenticator; the apps hide passkeys unless
+    // AUTH_EXTRA_METHODS / EXPO_PUBLIC_AUTH_EXTRA_METHODS includes "passkey".
+    // A passkey belongs to a domain, so open the web app at http://localhost:3000
+    // (not 127.0.0.1) to use one. Hosted setups set their own domain.
+    "passkey": {
+      "enabled": true,
+    },
+    "webauthn": {
+      "rp_display_name": "TradeFast",
+      "rp_id": "localhost",
+      "rp_origins": ["http://localhost:3000", "http://localhost:8082"],
+    },
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
@@ -390,10 +397,25 @@
     // Use an external OAuth provider. The full list of providers are: `apple`, `azure`, `bitbucket`,
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
+    // Apple and Google (Phase 02 step 8) are built but off until Alex creates
+    // an Apple Developer account and a Google Cloud project. To turn one on,
+    // set enabled to true and provide the client id and secret through the
+    // environment variables named below; never commit them. See docs/SETUP.md.
     "external": {
+      "google": {
+        "enabled": false,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "redirect_uri": "",
+        "url": "",
+        // Google's local sign-in needs the nonce check skipped; keep false elsewhere.
+        "skip_nonce_check": true,
+        "email_optional": false,
+      },
       "apple": {
         "enabled": false,
-        "client_id": "",
+        // The Services ID for web, plus the app's bundle id for native sign-in.
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID)",
         // DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
         "secret": "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)",
         // Overrides the default auth callback URL derived from auth.external_url.

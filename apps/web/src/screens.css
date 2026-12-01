@@ -460,6 +460,12 @@ a.tf-account__item {
   color: var(--tf-color-text-muted);
 }
 
+.tf-security__error {
+  margin: 0;
+  color: var(--tf-color-danger);
+  font-weight: 600;
+}
+
 .tf-recovery {
   display: grid;
   gap: var(--tf-space-4);

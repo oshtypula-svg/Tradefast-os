@@ -74,6 +74,10 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await p.getByText("Sign in", { exact: true }).first().waitFor();
   ok("signed-out app opens on sign in", (await p.url()).includes("/sign-in"), p.url());
   await p.screenshot({ path: `${process.argv[2]}/mobile-sign-in.png` });
+  ok(
+    "no Apple, Google or passkey buttons while they are off",
+    (await p.getByRole("button", { name: /Apple|Google|passkey/ }).count()) === 0,
+  );
   await p.getByRole("button", { name: "Sign in" }).click();
   await p.getByText("Enter a valid email address").waitFor();
   await axe("sign in with errors");

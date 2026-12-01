@@ -71,6 +71,7 @@ function ThemedStack() {
           </Stack.Protected>
           <Stack.Protected guard={!session}>
             <Stack.Screen name="(auth)" />
+            <Stack.Screen name="auth-callback" />
           </Stack.Protected>
           {/* Without a company, setup is the only screen a signed-in person can reach. */}
           <Stack.Protected guard={!signedIn || hasCompany}>

@@ -14,6 +14,8 @@ export type AuthErrorCode =
   | "code_invalid"
   | "signups_disabled"
   | "two_step_needed"
+  | "provider_unavailable"
+  | "passkey_failed"
   | "network_error"
   | "unknown";
 
@@ -27,6 +29,9 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
   code_invalid: "That code is wrong or has expired. Request a new one.",
   signups_disabled: "New accounts can't be created right now.",
   two_step_needed: "Enter a code from your authenticator app first.",
+  provider_unavailable: "That sign-in option isn't available yet. Use your email instead.",
+  passkey_failed:
+    "Your passkey didn't work. Try again, or sign in with your email and password, then add a passkey on the Security page.",
   network_error: "Can't reach TradeFast. Check your connection and try again.",
   unknown: "Something went wrong. Try again.",
 };
@@ -39,6 +44,8 @@ export class AuthFlowError extends Error {
 }
 
 export function authErrorCode(error: AuthError | Error): AuthErrorCode {
+  // Cancelled or failed browser passkey prompts.
+  if (error.name === "WebAuthnError") return "passkey_failed";
   const code = "code" in error ? (error as AuthError).code : undefined;
   const status = "status" in error ? (error as AuthError).status : undefined;
   switch (code) {
@@ -62,6 +69,11 @@ export function authErrorCode(error: AuthError | Error): AuthErrorCode {
       return "two_step_needed";
     case "signup_disabled":
       return "signups_disabled";
+    case "provider_disabled":
+    case "oauth_provider_not_supported":
+      return "provider_unavailable";
+    case "webauthn_challenge_expired":
+      return "passkey_failed";
     // An unknown email asking for a code is reported like a wrong code, so
     // the form never reveals whether an account exists.
     case "user_not_found":
@@ -72,7 +84,7 @@ export function authErrorCode(error: AuthError | Error): AuthErrorCode {
   return "unknown";
 }
 
-function fail(error: AuthError | null): void {
+function fail(error: AuthError | Error | null): void {
   if (error) throw new AuthFlowError(authErrorCode(error));
 }
 
@@ -109,6 +121,73 @@ export interface AuthFlows {
   refreshSession(): Promise<void>;
   /** Removes an authenticator app (needs a session that passed two-step sign-in). */
   removeTwoStep(factorId: string): Promise<void>;
+  /**
+   * The Apple or Google sign-in page to send the person to. It comes back to
+   * redirectTo with a ?code= that exchangeCode turns into a session.
+   */
+  providerSignInUrl(provider: "apple" | "google", redirectTo: string): Promise<string>;
+  exchangeCode(code: string): Promise<void>;
+  /** Native Sign in with Apple on iOS: the identity token and the unhashed nonce. */
+  signInWithAppleToken(idToken: string, nonce: string): Promise<void>;
+  /** Browser passkey prompt, then a session (for clients that hold the session in the browser). */
+  signInWithPasskey(): Promise<void>;
+  /**
+   * Server-side passkey sign-in in two halves, so the session stays in
+   * server-only cookies: the browser runs the prompt with these options and
+   * sends back the credential as JSON.
+   */
+  startPasskeySignIn(): Promise<PasskeyChallenge>;
+  finishPasskeySignIn(challengeId: string, credential: unknown): Promise<void>;
+  startPasskeyRegistration(): Promise<PasskeyChallenge>;
+  finishPasskeyRegistration(challengeId: string, credential: unknown): Promise<void>;
+  /** Saves a passkey for the signed-in person (browser prompt). */
+  addPasskey(): Promise<void>;
+  passkeys(): Promise<PasskeyInfo[]>;
+  removePasskey(passkeyId: string): Promise<void>;
+}
+
+export interface PasskeyChallenge {
+  challengeId: string;
+  /** WebAuthn options as JSON (PublicKeyCredential.parse*OptionsFromJSON input). */
+  options: unknown;
+}
+
+export interface PasskeyInfo {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** Which sign-in methods the Auth server has turned on (GET /auth/v1/settings). */
+export interface AuthServerMethods {
+  apple: boolean;
+  google: boolean;
+  passkey: boolean;
+}
+
+export async function fetchAuthServerMethods(
+  supabaseUrl: string,
+  publishableKey: string,
+  doFetch: typeof fetch = fetch,
+): Promise<AuthServerMethods> {
+  try {
+    const response = await doFetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/settings`, {
+      headers: { apikey: publishableKey },
+    });
+    if (!response.ok) return { apple: false, google: false, passkey: false };
+    const body = (await response.json()) as {
+      external?: Record<string, boolean>;
+      passkeys_enabled?: boolean;
+    };
+    return {
+      apple: body.external?.["apple"] === true,
+      google: body.external?.["google"] === true,
+      passkey: body.passkeys_enabled === true,
+    };
+  } catch {
+    return { apple: false, google: false, passkey: false };
+  }
 }
 
 export interface TwoStepStatus {
@@ -243,6 +322,75 @@ export function createAuthFlows(
     async removeTwoStep(factorId) {
       const { error } = await supabase.auth.mfa.unenroll({ factorId });
       fail(error);
+    },
+    async providerSignInUrl(provider, redirectTo) {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo, skipBrowserRedirect: true },
+      });
+      fail(error);
+      if (!data.url) throw new AuthFlowError("unknown");
+      return data.url;
+    },
+    async exchangeCode(code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) throw new AuthFlowError("code_invalid");
+    },
+    async signInWithAppleToken(idToken, nonce) {
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: "apple",
+        token: idToken,
+        nonce,
+      });
+      fail(error);
+    },
+    async signInWithPasskey() {
+      const { error } = await supabase.auth.signInWithPasskey();
+      fail(error as AuthError | null);
+    },
+    async startPasskeySignIn() {
+      const { data, error } = await supabase.auth.passkey.startAuthentication();
+      fail(error as AuthError | null);
+      if (!data) throw new AuthFlowError("unknown");
+      return { challengeId: data.challenge_id, options: data.options };
+    },
+    async finishPasskeySignIn(challengeId, credential) {
+      const { error } = await supabase.auth.passkey.verifyAuthentication({
+        challengeId,
+        credential: credential as never,
+      });
+      if (error) throw new AuthFlowError("passkey_failed");
+    },
+    async startPasskeyRegistration() {
+      const { data, error } = await supabase.auth.passkey.startRegistration();
+      fail(error as AuthError | null);
+      if (!data) throw new AuthFlowError("unknown");
+      return { challengeId: data.challenge_id, options: data.options };
+    },
+    async finishPasskeyRegistration(challengeId, credential) {
+      const { error } = await supabase.auth.passkey.verifyRegistration({
+        challengeId,
+        credential: credential as never,
+      });
+      if (error) throw new AuthFlowError("passkey_failed");
+    },
+    async addPasskey() {
+      const { error } = await supabase.auth.registerPasskey();
+      fail(error as AuthError | null);
+    },
+    async passkeys() {
+      const { data, error } = await supabase.auth.passkey.list();
+      fail(error as AuthError | null);
+      return (data ?? []).map((p) => ({
+        id: p.id,
+        name: p.friendly_name ?? "Passkey",
+        createdAt: p.created_at,
+        lastUsedAt: p.last_used_at ?? null,
+      }));
+    },
+    async removePasskey(passkeyId) {
+      const { error } = await supabase.auth.passkey.delete({ passkeyId });
+      fail(error as AuthError | null);
     },
   };
 }
