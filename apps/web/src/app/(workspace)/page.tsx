@@ -1,16 +1,204 @@
-import { EmptyState } from "@tradefast/ui/web";
+import { formatPercent } from "@tradefast/ui";
+import {
+  Avatar,
+  Badge,
+  Button,
+  DataTable,
+  ListRow,
+  Money,
+  PageHeader,
+  Panel,
+  StatTile,
+} from "@tradefast/ui/web";
+import Link from "next/link";
+import { arAging, kpis, openEstimates, recommendations, todaysJobs } from "../../sample/data";
 
-/** Owner dashboard. The static design arrives in Phase 01 step 8. */
+const categoryTone = {
+  Service: "info",
+  Install: "success",
+  Construction: "warning",
+  Commercial: "neutral",
+} as const;
+
+/**
+ * Owner dashboard, static design (Phase 01). All figures are fictional sample
+ * data; live numbers arrive with the modules that produce them.
+ */
 export default function Dashboard() {
+  const agingTotal = arAging.reduce((sum, b) => sum + b.cents, 0);
   return (
     <>
-      <h1 style={{ margin: "0 0 var(--tf-space-6)", fontSize: "var(--tf-font-size-2xl)" }}>
-        Dashboard
-      </h1>
-      <EmptyState
-        title="Your dashboard"
-        description="The owner dashboard design is the next step in Phase 01."
+      <PageHeader
+        eyebrow={
+          <span className="design-note">
+            Tuesday, December 1 <Badge tone="info">Design preview, sample data</Badge>
+          </span>
+        }
+        title="Good morning, Alex"
+        description="Here's how the business is doing today."
+        actions={
+          <>
+            <Button variant="secondary">New estimate</Button>
+            <Button>New job</Button>
+          </>
+        }
       />
+
+      <div className="dash-kpis">
+        {kpis.map((k) => (
+          <StatTile
+            key={k.label}
+            label={k.label}
+            value={
+              "cents" in k ? (
+                <Money cents={k.cents} />
+              ) : "percent" in k ? (
+                formatPercent(k.percent)
+              ) : (
+                k.count
+              )
+            }
+            detail={k.change}
+            detailTone={k.tone}
+          />
+        ))}
+      </div>
+
+      <div className="dash-grid">
+        <div className="dash-col">
+          <Panel
+            title="Today's jobs"
+            flush
+            actions={
+              <Link className="tf-btn tf-btn--ghost tf-btn--sm" href="/dispatch">
+                Open dispatch
+              </Link>
+            }
+          >
+            {todaysJobs.map((j) => (
+              <ListRow
+                key={j.time + j.title}
+                href="/jobs"
+                leading={
+                  <>
+                    <span className="dash-time tf-numeric">{j.time}</span>
+                    {j.tech === "Unassigned" ? null : <Avatar name={j.tech} size="sm" />}
+                  </>
+                }
+                title={j.title}
+                subtitle={`${j.customer} · ${j.tech}`}
+                trailing={
+                  <span
+                    style={{
+                      display: "flex",
+                      gap: 8,
+                      flexWrap: "wrap",
+                      justifyContent: "flex-end",
+                    }}
+                  >
+                    <Badge tone={categoryTone[j.category]}>{j.category}</Badge>
+                    <Badge tone={j.status.tone}>{j.status.label}</Badge>
+                  </span>
+                }
+              />
+            ))}
+          </Panel>
+
+          <Panel
+            title="Open estimates"
+            flush
+            actions={
+              <Link className="tf-btn tf-btn--ghost tf-btn--sm" href="/estimates/sample">
+                View sample estimate
+              </Link>
+            }
+          >
+            <DataTable
+              caption="Open estimates"
+              rows={openEstimates}
+              rowKey={(r) => r.id}
+              columns={[
+                { key: "id", header: "Estimate", cell: (r) => r.id },
+                { key: "customer", header: "Customer", cell: (r) => r.customer },
+                {
+                  key: "category",
+                  header: "Type",
+                  cell: (r) => <Badge tone={categoryTone[r.category]}>{r.category}</Badge>,
+                },
+                { key: "sent", header: "Sent", cell: (r) => r.sent },
+                {
+                  key: "status",
+                  header: "Status",
+                  cell: (r) => (
+                    <Badge
+                      tone={
+                        r.status === "Approved"
+                          ? "success"
+                          : r.status === "Draft"
+                            ? "neutral"
+                            : "info"
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: "total",
+                  header: "Total",
+                  cell: (r) => <Money cents={r.cents} />,
+                  align: "end",
+                },
+              ]}
+            />
+          </Panel>
+        </div>
+
+        <div className="dash-col">
+          <Panel title="Suggestions" actions={<Badge tone="info">Needs your approval</Badge>}>
+            {recommendations.map((r) => (
+              <div key={r.title} className="dash-rec">
+                <p style={{ fontWeight: 600 }}>{r.title}</p>
+                <p className="dash-rec__detail">{r.detail}</p>
+                <div className="dash-rec__actions">
+                  <Button size="sm" variant="secondary">
+                    Review
+                  </Button>
+                  <Button size="sm" variant="ghost">
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </Panel>
+
+          <Panel title="Unpaid invoices by age">
+            <div className="dash-aging">
+              {arAging.map((b, i) => (
+                <div key={b.label} className="dash-aging__row">
+                  <span>{b.label}</span>
+                  <span className="dash-aging__bar" aria-hidden>
+                    <span
+                      className={
+                        i === 3
+                          ? "dash-aging__fill dash-aging__fill--very-late"
+                          : i === 2
+                            ? "dash-aging__fill dash-aging__fill--late"
+                            : "dash-aging__fill"
+                      }
+                      style={{
+                        display: "block",
+                        width: `${Math.round((b.cents / agingTotal) * 100)}%`,
+                      }}
+                    />
+                  </span>
+                  <Money cents={b.cents} />
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+      </div>
     </>
   );
 }

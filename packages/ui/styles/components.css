@@ -823,3 +823,95 @@
 .tf-wordmark--compact {
   font-size: var(--tf-font-size-2xl);
 }
+
+/* ---------- Page header, stat tile, panel ---------- */
+.tf-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--tf-space-4);
+  margin-bottom: var(--tf-space-6);
+}
+.tf-page-header__eyebrow {
+  margin-bottom: var(--tf-space-1);
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+.tf-page-header__title {
+  margin: 0;
+  font-size: var(--tf-font-size-2xl);
+  line-height: 1.2;
+}
+.tf-page-header__description {
+  margin: var(--tf-space-1) 0 0;
+  color: var(--tf-color-text-muted);
+}
+.tf-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tf-space-2);
+}
+.tf-stat {
+  display: grid;
+  gap: var(--tf-space-1);
+}
+.tf-stat p {
+  margin: 0;
+}
+.tf-stat__label {
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+  font-weight: 500;
+}
+.tf-stat__value {
+  font-size: var(--tf-font-size-3xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.tf-stat__detail {
+  font-size: var(--tf-font-size-sm);
+  color: var(--tf-color-text-muted);
+}
+.tf-stat__detail--success {
+  color: var(--tf-color-success);
+}
+.tf-stat__detail--warning {
+  color: var(--tf-color-warning);
+}
+.tf-stat__detail--danger {
+  color: var(--tf-color-danger);
+}
+.tf-stat__detail--info {
+  color: var(--tf-color-info);
+}
+.tf-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tf-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tf-space-2);
+  min-height: 56px;
+  padding: 0 var(--tf-space-4);
+  border-bottom: 1px solid var(--tf-color-border);
+}
+.tf-panel__title {
+  margin: 0;
+  font-size: var(--tf-font-size-md);
+  font-weight: 600;
+}
+.tf-panel__body {
+  padding: var(--tf-space-4);
+}
+.tf-panel .tf-table-wrap {
+  border: 0;
+  border-radius: 0 0 var(--tf-radius-lg) var(--tf-radius-lg);
+}
+.tf-panel .tf-row:last-child {
+  border-bottom: 0;
+}

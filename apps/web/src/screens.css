@@ -1,0 +1,200 @@
+/* Layout for the Phase 01 static screen designs. */
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--tf-space-4);
+  margin-bottom: var(--tf-space-6);
+}
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--tf-space-4);
+  align-items: start;
+}
+.dash-col {
+  display: grid;
+  gap: var(--tf-space-4);
+  min-width: 0;
+}
+@media (max-width: 1099px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dash-time {
+  width: 44px;
+  flex: none;
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+.dash-aging {
+  display: grid;
+  gap: var(--tf-space-3);
+}
+.dash-aging__row {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  align-items: center;
+  gap: var(--tf-space-3);
+  font-size: var(--tf-font-size-sm);
+}
+.dash-aging__bar {
+  height: 10px;
+  border-radius: var(--tf-radius-full);
+  background: var(--tf-color-surface-raised);
+  overflow: hidden;
+}
+.dash-aging__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tf-color-info);
+}
+.dash-aging__fill--late {
+  background: var(--tf-color-warning);
+}
+.dash-aging__fill--very-late {
+  background: var(--tf-color-danger);
+}
+.dash-rec {
+  display: grid;
+  gap: var(--tf-space-1);
+  padding: var(--tf-space-3) 0;
+  border-bottom: 1px solid var(--tf-color-border);
+}
+.dash-rec:first-child {
+  padding-top: 0;
+}
+.dash-rec:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.dash-rec p {
+  margin: 0;
+}
+.dash-rec__detail {
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+.dash-rec__actions {
+  display: flex;
+  gap: var(--tf-space-2);
+  margin-top: var(--tf-space-2);
+}
+
+/* Estimate builder */
+.est-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--tf-space-4);
+  align-items: start;
+}
+@media (max-width: 1099px) {
+  .est-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.est-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--tf-space-4);
+}
+.est-meta dt {
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+.est-meta dd {
+  margin: var(--tf-space-1) 0 0;
+  font-weight: 500;
+}
+.est-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--tf-space-3);
+}
+@media (max-width: 899px) {
+  .est-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.est-option {
+  display: grid;
+  gap: var(--tf-space-1);
+  padding: var(--tf-space-4);
+  border: var(--tf-border-width) solid var(--tf-color-border-strong);
+  border-radius: var(--tf-radius-lg);
+  background: var(--tf-color-surface);
+  color: var(--tf-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.est-option[aria-pressed="true"] {
+  border-color: var(--tf-color-primary);
+  box-shadow: 0 0 0 1px var(--tf-color-primary);
+}
+.est-option__tier {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+}
+.est-option__name {
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+.est-option__price {
+  margin-top: var(--tf-space-2);
+  font-size: var(--tf-font-size-xl);
+  font-weight: 700;
+}
+.est-summary {
+  position: sticky;
+  top: 80px;
+}
+.est-summary dl {
+  display: grid;
+  gap: var(--tf-space-2);
+  margin: 0;
+}
+.est-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tf-space-2);
+}
+.est-summary dt {
+  color: var(--tf-color-text-muted);
+}
+.est-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.est-summary__total {
+  padding-top: var(--tf-space-2);
+  border-top: 1px solid var(--tf-color-border);
+  font-size: var(--tf-font-size-lg);
+  font-weight: 700;
+}
+.est-summary__total dt {
+  color: var(--tf-color-text);
+}
+.est-internal {
+  margin-top: var(--tf-space-4);
+  padding: var(--tf-space-3);
+  border: 1px dashed var(--tf-color-border-strong);
+  border-radius: var(--tf-radius-md);
+  font-size: var(--tf-font-size-sm);
+}
+.est-internal__title {
+  margin: 0 0 var(--tf-space-2);
+  font-weight: 600;
+}
+.est-actions {
+  display: grid;
+  gap: var(--tf-space-2);
+  margin-top: var(--tf-space-4);
+}
+.design-note {
+  display: inline-flex;
+  gap: var(--tf-space-2);
+  align-items: center;
+}
