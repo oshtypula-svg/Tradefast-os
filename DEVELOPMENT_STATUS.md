@@ -444,3 +444,26 @@ or real customer data exist.
   mobile app (they can be given there).
 - Not tested: native iOS and Android builds.
 - Next: step 6, onboarding.
+
+### 2026-12-01: Phase 03 step 6, onboarding
+
+- Scope: guided company setup on web and mobile. After making a company the
+  web opens setup; owners and general managers see a "Finish setting up"
+  checklist on the dashboard and the phone's home screen until every step is
+  done. Steps: services (HVAC categories, service radius, postal codes),
+  team (invite people), settings (phone, contact email, website, units).
+  Any step can be skipped and finished later. The browser preflight now
+  allows PUT. Decision 0017.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 199 of 199 (12 new in onboarding.test.sql).
+  - API unit tests: 75 of 75 (5 new, including the PUT preflight).
+    Validation tests: 29. Types tests: onboarding step order and wrap-round.
+  - `pnpm db:rollback-test` and `supabase db lint`: passed.
+  - `pnpm e2e`: 304 of 304, including 20 new web onboarding checks and
+    mobile checks where a general manager saves settings (bad phone refused),
+    skips services, continues past team and sees the card update.
+- Not built yet (kept in scope): the workspace and import setup steps; they
+  are stored but hidden until steps 7 and 8 build those features.
+- Not tested: native iOS and Android builds.
+- Next: step 7, workspaces and interface modes.

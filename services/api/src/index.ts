@@ -4,9 +4,18 @@
  * the server confirms membership before anything else runs.
  */
 import type { EffectivePermissions } from "@tradefast/permissions";
-import { COMPANY_ROLE_LABELS, requiresMfa, type TeamInvite } from "@tradefast/types";
+import {
+  COMPANY_ROLE_LABELS,
+  ONBOARDING_STEPS,
+  requiresMfa,
+  type OnboardingStep,
+  type TeamInvite,
+} from "@tradefast/types";
 import {
   companyProfileInput,
+  companyServicesInput,
+  companySettingsInput,
+  onboardingStepInput,
   createCompanyInput,
   fieldErrors,
   inviteInput,
@@ -220,6 +229,64 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       return json({ company, role: membership.role, access }, ctx.requestId);
     },
   },
+  // Onboarding progress, with the service area and settings it fills in.
+  "/v1/onboarding": {
+    GET: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "company.edit");
+      return json(
+        { onboarding: await loadOnboarding(ctx, token, membership.companyId) },
+        ctx.requestId,
+      );
+    },
+  },
+  // Done, skipped, or back on the list (status null). Safe to repeat.
+  "/v1/onboarding/:step": {
+    PUT: async (ctx, params) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "company.edit");
+      const step = params["step"] ?? "";
+      if (!isOnboardingStep(step) || step === "company") throw new ApiError("not_found");
+      const { status } = await parseBody(ctx, onboardingStepInput);
+      await ctx.deps.companies.setOnboardingStep(token, membership.companyId, step, status);
+      return json(
+        { onboarding: await loadOnboarding(ctx, token, membership.companyId) },
+        ctx.requestId,
+      );
+    },
+  },
+  // The kinds of work and the area served. Saving finishes that step.
+  "/v1/company/services": {
+    PUT: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "company.edit");
+      const input = await parseBody(ctx, companyServicesInput);
+      if (!(await ctx.deps.companies.saveServices(token, membership.companyId, input))) {
+        throw new ApiError("not_allowed");
+      }
+      await ctx.deps.companies.setOnboardingStep(token, membership.companyId, "services", "done");
+      return json(
+        { onboarding: await loadOnboarding(ctx, token, membership.companyId) },
+        ctx.requestId,
+      );
+    },
+  },
+  // Contact details and units. Saving finishes that step.
+  "/v1/company/settings": {
+    PUT: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "company.edit");
+      const input = await parseBody(ctx, companySettingsInput);
+      if (!(await ctx.deps.companies.saveSettings(token, membership.companyId, input))) {
+        throw new ApiError("not_allowed");
+      }
+      await ctx.deps.companies.setOnboardingStep(token, membership.companyId, "settings", "done");
+      return json(
+        { onboarding: await loadOnboarding(ctx, token, membership.companyId) },
+        ctx.requestId,
+      );
+    },
+  },
   // The team: members, open invites and seats.
   "/v1/team": {
     GET: async (ctx) => {
@@ -392,6 +459,16 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
 };
 
 /** Exact paths first, then patterns with one :param segment. */
+function isOnboardingStep(value: string): value is OnboardingStep {
+  return (ONBOARDING_STEPS as readonly string[]).includes(value);
+}
+
+async function loadOnboarding(ctx: Context, token: string, companyId: string) {
+  const onboarding = await ctx.deps.companies.onboarding(token, companyId);
+  if (!onboarding) throw new ApiError("not_allowed");
+  return onboarding;
+}
+
 function roleId(params: Record<string, string>): string {
   const id = params["id"] ?? "";
   if (!isUuid(id)) throw new ApiError("role_not_found");

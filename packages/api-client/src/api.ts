@@ -4,6 +4,9 @@ import type {
   Me,
   InvitePreview,
   MemberAccess,
+  Onboarding,
+  OnboardingStatus,
+  OnboardingStep,
   NewRecoveryCodes,
   RecoveryCodesStatus,
   SentInvite,
@@ -13,6 +16,8 @@ import type {
 import type {
   CompanyProfileInput,
   CreateCompanyInput,
+  CompanyServicesInput,
+  CompanySettingsInput,
   CustomRoleInput,
   InviteInput,
   MemberUpdateInput,
@@ -109,6 +114,18 @@ export interface ApiClient {
   updateRole(companyId: string, roleId: string, input: CustomRoleInput): Promise<CustomRoleSummary>;
   /** Deletes a role; its people keep the built-in role it was made from. */
   deleteRole(companyId: string, roleId: string): Promise<void>;
+  /** Setup progress, service area and settings. Needs company.edit. */
+  onboarding(companyId: string): Promise<Onboarding>;
+  /** Saves the kinds of work and service area, and finishes that step. */
+  saveServices(companyId: string, input: CompanyServicesInput): Promise<Onboarding>;
+  /** Saves contact details and units, and finishes that step. */
+  saveSettings(companyId: string, input: CompanySettingsInput): Promise<Onboarding>;
+  /** Marks a step done or skipped; null puts it back on the checklist. */
+  setOnboardingStep(
+    companyId: string,
+    step: Exclude<OnboardingStep, "company">,
+    status: OnboardingStatus | null,
+  ): Promise<Onboarding>;
 }
 
 interface RequestOptions {
@@ -256,5 +273,31 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ).role,
     deleteRole: (companyId, roleId) =>
       request<void>(`/v1/roles/${encodeURIComponent(roleId)}`, { method: "DELETE", companyId }),
+    onboarding: async (companyId) =>
+      (await request<{ onboarding: Onboarding }>("/v1/onboarding", { companyId })).onboarding,
+    saveServices: async (companyId, input) =>
+      (
+        await request<{ onboarding: Onboarding }>("/v1/company/services", {
+          method: "PUT",
+          companyId,
+          body: input,
+        })
+      ).onboarding,
+    saveSettings: async (companyId, input) =>
+      (
+        await request<{ onboarding: Onboarding }>("/v1/company/settings", {
+          method: "PUT",
+          companyId,
+          body: input,
+        })
+      ).onboarding,
+    setOnboardingStep: async (companyId, step, status) =>
+      (
+        await request<{ onboarding: Onboarding }>(`/v1/onboarding/${step}`, {
+          method: "PUT",
+          companyId,
+          body: { status },
+        })
+      ).onboarding,
   };
 }

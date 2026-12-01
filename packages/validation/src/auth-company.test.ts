@@ -11,7 +11,10 @@ import {
   signInInput,
   signUpInput,
   utf8Length,
+  companyServicesInput,
+  companySettingsInput,
   customRoleInput,
+  postalCodeList,
   memberOverrideInput,
   memberUpdateInput,
   permissionKey,
@@ -207,5 +210,63 @@ describe("custom roles", () => {
   it("can't be made from owner or have a blank name", () => {
     expect(customRoleInput.safeParse({ ...role, basedOn: "owner" }).success).toBe(false);
     expect(customRoleInput.safeParse({ ...role, name: "  " }).success).toBe(false);
+  });
+});
+
+describe("onboarding inputs", () => {
+  it("reads postal codes typed in a box", () => {
+    expect(postalCodeList.parse("78701, 78702\nk1a 0b1\n78701")).toEqual([
+      "78701",
+      "78702",
+      "K1A 0B1",
+    ]);
+    expect(postalCodeList.safeParse("<script>").success).toBe(false);
+  });
+
+  it("checks the service radius", () => {
+    const base = { categories: ["commercial"], servicePostalCodes: [] };
+    expect(companyServicesInput.safeParse({ ...base, serviceRadiusMiles: 40 }).success).toBe(true);
+    expect(companyServicesInput.safeParse({ ...base, serviceRadiusMiles: 0 }).success).toBe(false);
+    expect(companyServicesInput.safeParse({ ...base, serviceRadiusMiles: null }).success).toBe(
+      true,
+    );
+  });
+
+  it("tidies contact details", () => {
+    const s = companySettingsInput.parse({
+      phone: " (512) 555-0100 ",
+      contactEmail: "Office@Example.test",
+      website: "northair.example",
+      units: "imperial",
+    });
+    expect(s).toEqual({
+      phone: "(512) 555-0100",
+      contactEmail: "office@example.test",
+      website: "https://northair.example",
+      units: "imperial",
+    });
+    const blank = companySettingsInput.parse({
+      phone: "",
+      contactEmail: "",
+      website: "",
+      units: "metric",
+    });
+    expect(blank).toEqual({ phone: null, contactEmail: null, website: null, units: "metric" });
+    expect(
+      companySettingsInput.safeParse({
+        phone: "call me",
+        contactEmail: "",
+        website: "",
+        units: "metric",
+      }).success,
+    ).toBe(false);
+    expect(
+      companySettingsInput.safeParse({
+        phone: "",
+        contactEmail: "",
+        website: "javascript:alert(1)",
+        units: "metric",
+      }).success,
+    ).toBe(false);
   });
 });

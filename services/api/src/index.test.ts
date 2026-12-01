@@ -7,7 +7,12 @@ import {
 import { SignJWT, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Principal } from "./auth";
-import type { CompanyProfile, CompanyRole } from "@tradefast/types";
+import type {
+  CompanyProfile,
+  CompanyRole,
+  OnboardingStatus,
+  OnboardingStep,
+} from "@tradefast/types";
 import type { MailMessage } from "./mail";
 import { inviteEmail } from "./mail";
 import type { TeamStore } from "./team";
@@ -214,6 +219,7 @@ function fakeCompanies(): CompanyStore & {
   rows: Map<string, CompanyProfile>;
 } {
   const rows = new Map<string, CompanyProfile>([[NORTH, profile(NORTH, "North Air")]]);
+  const steps = new Map<string, Partial<Record<OnboardingStep, OnboardingStatus>>>();
   const byKey = new Map<string, string>();
   return {
     rows,
@@ -245,6 +251,27 @@ function fakeCompanies(): CompanyStore & {
       const next = { ...row, name: input.name, city: input.city ?? null };
       rows.set(id, next);
       return next;
+    },
+    async onboarding(_token, id) {
+      const row = rows.get(id);
+      if (!row) return null;
+      return {
+        steps: { company: "done" as const, ...(steps.get(id) ?? {}) },
+        services: { categories: row.categories, serviceRadiusMiles: null, servicePostalCodes: [] },
+        settings: { phone: null, contactEmail: null, website: null, units: "imperial" as const },
+      };
+    },
+    async saveServices(_token, id) {
+      return rows.has(id);
+    },
+    async saveSettings(_token, id) {
+      return rows.has(id);
+    },
+    async setOnboardingStep(_token, id, step, status) {
+      const mine = { ...(steps.get(id) ?? {}) };
+      if (status) mine[step] = status;
+      else delete mine[step];
+      steps.set(id, mine);
     },
   };
 }
@@ -854,6 +881,20 @@ describe("browser access", () => {
     );
     expect(pre.status).toBe(403);
   });
+
+  it("allows every method the API uses in preflight", async () => {
+    const pre = await handleRequest(
+      new Request("http://localhost/v1/company/settings", {
+        method: "OPTIONS",
+        headers: { origin: "http://localhost:3000", "access-control-request-method": "PUT" },
+      }),
+      deps,
+    );
+    const allowed = pre.headers.get("access-control-allow-methods") ?? "";
+    for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+      expect(allowed).toContain(method);
+    }
+  });
 });
 
 describe("Supabase membership store", () => {
@@ -1078,5 +1119,73 @@ describe("custom roles", () => {
     expect((await call("DELETE", `/v1/roles/${id}`, await headers())).status).toBe(204);
     expect((await call("DELETE", `/v1/roles/${id}`, await headers())).status).toBe(404);
     expect((await call("PUT", "/v1/roles/nope", await headers(), role)).status).toBe(404);
+  });
+});
+
+describe("onboarding", () => {
+  const owner = async () => ({
+    authorization: `Bearer ${await token({ aal: "aal2" })}`,
+    "x-company-id": NORTH,
+    "content-type": "application/json",
+  });
+  const call = (method: string, path: string, h: Record<string, string>, body?: unknown) =>
+    handleRequest(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: h,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      deps,
+    );
+  type Body = { onboarding: { steps: Record<string, string> } };
+
+  it("shows progress to people who can change the company", async () => {
+    const res = await call("GET", "/v1/onboarding", await owner());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Body).onboarding.steps).toEqual({ company: "done" });
+    const tech = await call("GET", "/v1/onboarding", {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
+      "x-company-id": NORTH,
+    });
+    expect(tech.status).toBe(403);
+  });
+
+  it("finishes the services step when the service area is saved", async () => {
+    const res = await call("PUT", "/v1/company/services", await owner(), {
+      categories: ["commercial"],
+      serviceRadiusMiles: 40,
+      servicePostalCodes: ["78701"],
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Body).onboarding.steps["services"]).toBe("done");
+  });
+
+  it("checks the service area and settings", async () => {
+    const bad = await call("PUT", "/v1/company/services", await owner(), {
+      categories: [],
+      serviceRadiusMiles: 9000,
+      servicePostalCodes: ["<b>"],
+    });
+    expect(bad.status).toBe(422);
+    const settings = await call("PUT", "/v1/company/settings", await owner(), {
+      phone: "512 555 0100",
+      contactEmail: "",
+      website: "",
+      units: "metric",
+    });
+    expect(((await settings.json()) as Body).onboarding.steps["settings"]).toBe("done");
+  });
+
+  it("skips a step and puts it back", async () => {
+    const skip = await call("PUT", "/v1/onboarding/import", await owner(), { status: "skipped" });
+    expect(((await skip.json()) as Body).onboarding.steps["import"]).toBe("skipped");
+    const back = await call("PUT", "/v1/onboarding/import", await owner(), { status: null });
+    expect(((await back.json()) as Body).onboarding.steps["import"]).toBeUndefined();
+    expect(
+      (await call("PUT", "/v1/onboarding/company", await owner(), { status: null })).status,
+    ).toBe(404);
+    expect(
+      (await call("PUT", "/v1/onboarding/nope", await owner(), { status: "done" })).status,
+    ).toBe(404);
   });
 });
