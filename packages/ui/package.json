@@ -6,7 +6,9 @@
   "description": "Design tokens and shared UI primitives.",
   "exports": {
     ".": "./src/index.ts",
-    "./theme.css": "./styles/theme.css"
+    "./web": "./src/web/index.ts",
+    "./theme.css": "./styles/theme.css",
+    "./components.css": "./styles/components.css"
   },
   "scripts": {
     "lint": "eslint .",
@@ -15,6 +17,7 @@
     "generate": "tsx scripts/generate-css.ts"
   },
   "peerDependencies": {
+    "react": "19.3.0",
     "react-native": "*"
   },
   "peerDependenciesMeta": {
@@ -23,8 +26,18 @@
     }
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
     "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
+    "jsdom": "31.0.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.1",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "vitest": "5.1.2"
   }
 }
