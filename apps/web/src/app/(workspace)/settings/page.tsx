@@ -45,6 +45,11 @@ export default async function SettingsPage() {
               subtitle="Services, service area, contact details and units"
             />
           )}
+          <ListRow
+            href="/settings/business"
+            title="Business settings"
+            subtitle="Hours, tax, currency and date format"
+          />
           {can(access, "data.import") && (
             <ListRow href="/imports" title="Imports" subtitle="Bring in data from a CSV file" />
           )}

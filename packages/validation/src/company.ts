@@ -1,4 +1,10 @@
-import { COMPANY_ROLES, HVAC_CATEGORIES, INTERFACE_MODES } from "@tradefast/types";
+import {
+  COMPANY_ROLES,
+  CURRENCIES,
+  DATE_FORMATS,
+  HVAC_CATEGORIES,
+  INTERFACE_MODES,
+} from "@tradefast/types";
 import { z } from "zod";
 
 /** True for IANA time zone names the runtime knows, such as America/Chicago. */
@@ -206,3 +212,44 @@ export const interfaceModeInput = z.object({
   mode: z.enum(INTERFACE_MODES, { error: "Choose Simple, Professional or Advanced" }).nullable(),
 });
 export type InterfaceModeInput = z.infer<typeof interfaceModeInput>;
+
+const clock = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, "Use a time like 08:00");
+
+export const dayHoursInput = z
+  .object({ closed: z.boolean(), open: clock.optional(), close: clock.optional() })
+  .superRefine((d, ctx) => {
+    if (d.closed) return;
+    if (!d.open) ctx.addIssue({ code: "custom", path: ["open"], message: "Add an opening time" });
+    if (!d.close) ctx.addIssue({ code: "custom", path: ["close"], message: "Add a closing time" });
+    if (d.open && d.close && d.open >= d.close) {
+      ctx.addIssue({ code: "custom", path: ["close"], message: "Close after you open" });
+    }
+  })
+  .transform((d) => (d.closed ? { closed: true } : d));
+
+/** PUT /v1/company/business-settings. Needs company.edit. */
+export const businessSettingsInput = z.object({
+  hours: z.array(dayHoursInput).length(7, "Set all seven days").nullable(),
+  tax: z.object({
+    label: z.string().trim().min(1, "Name the tax").max(30, "Use 30 characters or fewer"),
+    defaultRateBp: z
+      .number()
+      .int("Use up to two decimal places")
+      .min(0, "Use 0 or more")
+      .max(10000, "Use 100% or less")
+      .nullable(),
+    registration: z
+      .string()
+      .trim()
+      .max(50, "Use 50 characters or fewer")
+      .transform((v) => v || null)
+      .nullable(),
+    pricesIncludeTax: z.boolean(),
+  }),
+  formats: z.object({
+    currency: z.enum(CURRENCIES, { error: "Choose a currency" }),
+    dateFormat: z.enum(DATE_FORMATS, { error: "Choose a date format" }),
+    weekStartsOn: z.union([z.literal(0), z.literal(1)]),
+  }),
+});
+export type BusinessSettingsInput = z.infer<typeof businessSettingsInput>;

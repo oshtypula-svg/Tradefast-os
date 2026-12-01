@@ -252,6 +252,48 @@ async function axe(p, name) {
   );
   await p.screenshot({ path: `${shots}/web-settings-simple.png`, fullPage: true });
 
+  // Business settings: hours, tax and formats.
+  await p.getByRole("link", { name: /Business settings/ }).click();
+  await p.waitForURL(/\/settings\/business/);
+  ok(
+    "weekday hours are suggested until saved",
+    (await p.getByLabel("Open Monday", { exact: true }).isChecked()) &&
+      !(await p.getByLabel("Open Sunday", { exact: true }).isChecked()) &&
+      (await p.getByLabel("Monday opens", { exact: true }).inputValue()) === "08:00",
+  );
+  await p.getByLabel("Open Saturday", { exact: true }).check();
+  await p.getByLabel("Saturday opens", { exact: true }).fill("09:00");
+  await p.getByLabel("Saturday closes", { exact: true }).fill("08:00");
+  await p.getByLabel("Default tax rate (%)", { exact: true }).fill("8.255");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await p.getByText("Close after you open").waitFor();
+  ok("closing before opening is refused", true);
+  ok(
+    "a rate with three decimals is refused",
+    await p.getByText("Use a percent like 8.25").isVisible(),
+  );
+  ok("what was typed stays", await p.getByLabel("Open Saturday", { exact: true }).isChecked());
+  await p.getByLabel("Saturday closes", { exact: true }).fill("13:00");
+  await p.getByLabel("Default tax rate (%)", { exact: true }).fill("8.25");
+  await p.getByLabel("Tax name", { exact: true }).fill("GST");
+  await p.getByLabel("Currency", { exact: true }).selectOption("CAD");
+  await p.getByLabel("Day first (31/12/2026)", { exact: true }).check();
+  await p.getByLabel("Monday", { exact: true }).check();
+  await axe(p, "business settings");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await p.getByText("Saved.", { exact: true }).waitFor();
+  await p.reload();
+  ok(
+    "business settings are saved",
+    (await p.getByLabel("Saturday closes", { exact: true }).inputValue()) === "13:00" &&
+      (await p.getByLabel("Default tax rate (%)", { exact: true }).inputValue()) === "8.25" &&
+      (await p.getByLabel("Tax name", { exact: true }).inputValue()) === "GST" &&
+      (await p.getByLabel("Currency", { exact: true }).inputValue()) === "CAD" &&
+      (await p.getByLabel("Day first (31/12/2026)", { exact: true }).isChecked()) &&
+      (await p.getByLabel("Monday", { exact: true }).isChecked()),
+  );
+  await p.screenshot({ path: `${shots}/web-business-settings.png`, fullPage: true });
+
   ok("no page errors", errors.length === 0, errors.join(" | "));
   console.log(results.join("\n"));
   await b.close();

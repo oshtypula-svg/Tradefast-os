@@ -1,4 +1,5 @@
 import type {
+  BusinessSettings,
   ApiErrorCode,
   CurrentCompany,
   Me,
@@ -20,6 +21,7 @@ import type {
   CompanyProfileInput,
   CreateCompanyInput,
   CompanyServicesInput,
+  BusinessSettingsInput,
   CompanySettingsInput,
   CustomRoleInput,
   ImportRequestInput,
@@ -124,6 +126,10 @@ export interface ApiClient {
   saveServices(companyId: string, input: CompanyServicesInput): Promise<Onboarding>;
   /** Saves contact details and units, and finishes that step. */
   saveSettings(companyId: string, input: CompanySettingsInput): Promise<Onboarding>;
+  /** Business hours, tax and formats. Any member can read them. */
+  businessSettings(companyId: string): Promise<BusinessSettings>;
+  /** Saves business hours, tax and formats. Needs company.edit. */
+  saveBusinessSettings(companyId: string, input: BusinessSettingsInput): Promise<BusinessSettings>;
   /** Marks a step done or skipped; null puts it back on the checklist. */
   setOnboardingStep(
     companyId: string,
@@ -309,6 +315,20 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           body: input,
         })
       ).onboarding,
+    businessSettings: async (companyId) =>
+      (
+        await request<{ settings: BusinessSettings }>("/v1/company/business-settings", {
+          companyId,
+        })
+      ).settings,
+    saveBusinessSettings: async (companyId, input) =>
+      (
+        await request<{ settings: BusinessSettings }>("/v1/company/business-settings", {
+          method: "PUT",
+          companyId,
+          body: input,
+        })
+      ).settings,
     setOnboardingStep: async (companyId, step, status) =>
       (
         await request<{ onboarding: Onboarding }>(`/v1/onboarding/${step}`, {

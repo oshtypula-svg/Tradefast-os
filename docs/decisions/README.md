@@ -24,3 +24,4 @@ accepted; a later record supersedes it instead.
 | [0017](0017-onboarding.md) | Company onboarding | Accepted | 2026-12-01 |
 | [0018](0018-workspaces-and-interface-modes.md) | Workspaces and interface modes | Accepted | 2026-12-01 |
 | [0019](0019-csv-import-framework.md) | CSV import framework | Accepted | 2026-12-01 |
+| [0020](0020-business-settings-and-phase-03-security-pass.md) | Business settings and the Phase 03 security pass | Accepted | 2026-12-01 |
