@@ -90,6 +90,12 @@ const fakeSessions = {
 /** Mail the API sent, newest last. */
 const sentMail: MailMessage[] = [];
 
+/** The one person the fake team store knows, and the changes made to them. */
+const MEMBER = "d0000000-0000-4000-8000-00000000000d";
+const memberChanges: [string, string][] = [];
+const memberRole = (): CompanyRole =>
+  (memberChanges.findLast((c) => c[0] === "role")?.[1] as CompanyRole | undefined) ?? "technician";
+
 /** In-memory invites, enough to check the API's own rules. */
 const TOKEN = "t".repeat(43);
 const invites = new Map<string, { email: string; role: CompanyRole; key: string }>();
@@ -139,6 +145,36 @@ const fakeTeam: TeamStore = {
   acceptInvite: async (_t, token) => {
     if (token !== TOKEN) throw new ApiError("invite_not_found");
     return NORTH;
+  },
+  memberAccess: async (_t, id) =>
+    id === MEMBER
+      ? {
+          membershipId: MEMBER,
+          role: memberRole(),
+          customRoleId: null,
+          customRoleName: null,
+          status: "active",
+          recordScope: null,
+          roleRecordScope: "all",
+          overrides: [],
+          permissions: ["jobs.view"],
+        }
+      : null,
+  changeMemberRole: async (_t, id, role) => {
+    if (id !== MEMBER) throw new ApiError("member_not_found");
+    memberChanges.push(["role", role]);
+  },
+  setMemberStatus: async (_t, id, status) => {
+    if (id !== MEMBER) throw new ApiError("member_not_found");
+    memberChanges.push(["status", status]);
+  },
+  setMemberScope: async (_t, id, scope) => {
+    if (id !== MEMBER) throw new ApiError("member_not_found");
+    memberChanges.push(["scope", String(scope)]);
+  },
+  setMemberOverride: async (_t, id, permission, effect) => {
+    if (id !== MEMBER) throw new ApiError("member_not_found");
+    memberChanges.push(["override", `${permission}=${String(effect)}`]);
   },
 };
 
@@ -854,5 +890,92 @@ describe("Supabase membership store", () => {
       fetch: async () => Response.json(null),
     });
     expect(await store.permissions("t", NORTH)).toBeNull();
+  });
+});
+
+describe("managing the team", () => {
+  const gm = async () => ({
+    authorization: `Bearer ${await token({ sub: CASEY })}`,
+    "x-company-id": NORTH,
+    "content-type": "application/json",
+  });
+  const call = async (
+    method: string,
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ) =>
+    handleRequest(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: headers ?? (await gm()),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      deps,
+    );
+
+  it("shows one person's access to people with team.manage", async () => {
+    const res = await call("GET", `/v1/team/members/${MEMBER}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ member: { membershipId: MEMBER } });
+  });
+
+  it("refuses people without team.manage", async () => {
+    const res = await call("GET", `/v1/team/members/${MEMBER}`, undefined, {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("answers 404 for an unknown or malformed member", async () => {
+    expect((await call("GET", `/v1/team/members/${KEY}`)).status).toBe(404);
+    expect((await call("GET", "/v1/team/members/nope")).status).toBe(404);
+  });
+
+  it("changes role, scope and status in that order", async () => {
+    memberChanges.length = 0;
+    const res = await call("PATCH", `/v1/team/members/${MEMBER}`, {
+      status: "suspended",
+      recordScope: "assigned",
+      role: "dispatcher",
+    });
+    expect(res.status).toBe(200);
+    expect(memberChanges).toEqual([
+      ["role", "dispatcher"],
+      ["scope", "assigned"],
+      ["status", "suspended"],
+    ]);
+  });
+
+  it("refuses an empty change", async () => {
+    const res = await call("PATCH", `/v1/team/members/${MEMBER}`, {});
+    expect(res.status).toBe(422);
+  });
+
+  it("grants, denies and clears one permission", async () => {
+    memberChanges.length = 0;
+    for (const effect of ["grant", "deny", null]) {
+      const res = await call("PUT", `/v1/team/members/${MEMBER}/overrides/invoices.view`, {
+        effect,
+      });
+      expect(res.status).toBe(200);
+    }
+    expect(memberChanges.map((c) => c[1])).toEqual([
+      "invoices.view=grant",
+      "invoices.view=deny",
+      "invoices.view=null",
+    ]);
+  });
+
+  it("refuses a malformed permission or effect", async () => {
+    const bad = await call("PUT", `/v1/team/members/${MEMBER}/overrides/DROP%20TABLE`, {
+      effect: "grant",
+    });
+    expect(bad.status).toBe(422);
+    const effect = await call("PUT", `/v1/team/members/${MEMBER}/overrides/jobs.view`, {
+      effect: "maybe",
+    });
+    expect(effect.status).toBe(422);
   });
 });

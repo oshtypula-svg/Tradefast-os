@@ -3,13 +3,19 @@ import type {
   CurrentCompany,
   Me,
   InvitePreview,
+  MemberAccess,
   NewRecoveryCodes,
   RecoveryCodesStatus,
   SentInvite,
   SessionInfo,
   TeamOverview,
 } from "@tradefast/types";
-import type { CompanyProfileInput, CreateCompanyInput, InviteInput } from "@tradefast/validation";
+import type {
+  CompanyProfileInput,
+  CreateCompanyInput,
+  InviteInput,
+  MemberUpdateInput,
+} from "@tradefast/validation";
 import type { EffectivePermissions } from "@tradefast/permissions";
 import { API_ERROR_CODES } from "@tradefast/types";
 
@@ -76,10 +82,25 @@ export interface ApiClient {
   previewInvite(token: string): Promise<InvitePreview>;
   /** Joins the company. Returns its id. */
   acceptInvite(token: string): Promise<string>;
+  /** One person's role, status, scope and permissions. Needs team.manage. */
+  member(companyId: string, membershipId: string): Promise<MemberAccess>;
+  /** Changes role, record scope and status. Returns the person's access after. */
+  updateMember(
+    companyId: string,
+    membershipId: string,
+    input: MemberUpdateInput,
+  ): Promise<MemberAccess>;
+  /** Grants or denies one permission for one person; null goes back to the role. */
+  setMemberOverride(
+    companyId: string,
+    membershipId: string,
+    permission: string,
+    effect: "grant" | "deny" | null,
+  ): Promise<MemberAccess>;
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   companyId?: string;
   body?: unknown;
   idempotencyKey?: string;
@@ -181,5 +202,26 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           body: { token },
         })
       ).companyId,
+    member: async (companyId, membershipId) =>
+      (
+        await request<{ member: MemberAccess }>(
+          `/v1/team/members/${encodeURIComponent(membershipId)}`,
+          { companyId },
+        )
+      ).member,
+    updateMember: async (companyId, membershipId, input) =>
+      (
+        await request<{ member: MemberAccess }>(
+          `/v1/team/members/${encodeURIComponent(membershipId)}`,
+          { method: "PATCH", companyId, body: input },
+        )
+      ).member,
+    setMemberOverride: async (companyId, membershipId, permission, effect) =>
+      (
+        await request<{ member: MemberAccess }>(
+          `/v1/team/members/${encodeURIComponent(membershipId)}/overrides/${encodeURIComponent(permission)}`,
+          { method: "PUT", companyId, body: { effect } },
+        )
+      ).member,
   };
 }

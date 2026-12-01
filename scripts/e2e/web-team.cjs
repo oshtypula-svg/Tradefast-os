@@ -211,6 +211,58 @@ async function inviteLink(to, after = 0) {
     await t.getByText("This invite was cancelled.").isVisible(),
   );
 
+  // Managing Teo: role, one permission, suspend, reactivate and remove.
+  await p.goto(BASE + "/team");
+  await p.getByRole("link", { name: "Teo Marsh" }).click();
+  await p.getByRole("heading", { name: "Teo Marsh", level: 1 }).waitFor();
+  ok("the owner opens a member page from the list", p.url().includes("/team/"));
+  await p.getByLabel("Role", { exact: true }).selectOption("dispatcher");
+  await p.getByRole("button", { name: "Save role" }).click();
+  await p.getByText("Saved.").waitFor();
+  ok("the role changes to dispatcher", await p.getByText("· Dispatcher").isVisible());
+  ok(
+    "and the form keeps the saved role",
+    (await p.getByLabel("Role", { exact: true }).inputValue()) === "dispatcher",
+  );
+  await p.getByLabel("Add and update jobs", { exact: true }).selectOption("deny");
+  await p.getByLabel("See invoices", { exact: true }).selectOption("grant");
+  await p.getByRole("button", { name: "Save permissions" }).click();
+  await p.getByText("2 permissions saved.").waitFor();
+  ok(
+    "a blocked permission shows off",
+    await p.getByTestId("perm-jobs.edit").getByText("Off").isVisible(),
+  );
+  ok(
+    "and the choice stays after saving",
+    (await p.getByLabel("Add and update jobs", { exact: true }).inputValue()) === "deny",
+  );
+  ok(
+    "an allowed one shows on",
+    await p.getByTestId("perm-invoices.view").getByText("On").isVisible(),
+  );
+  await axe(p, "member page");
+  await p.screenshot({ path: `${shots}/web-member.png`, fullPage: true });
+
+  await p.getByRole("button", { name: "Suspend" }).click();
+  await p.getByText("Suspended. They can't use this company").waitFor();
+  ok("the owner suspends Teo", true);
+  // Without a company they go to setup, or to an invite link they opened earlier.
+  await t.goto(BASE + "/");
+  await t.waitForURL(/\/setup\/company|\/invite\//);
+  ok("a suspended person can't use the company", true);
+  await p.getByRole("button", { name: "Reactivate" }).click();
+  await p.getByText("They can sign in to this company again.").waitFor();
+  await t.goto(BASE + "/");
+  await switcher(t).waitFor();
+  ok("reactivating gives access back", !t.url().includes("/setup/"));
+  await p.getByRole("button", { name: "Remove from team" }).click();
+  await p.getByRole("button", { name: "Remove Teo Marsh" }).click();
+  await p.waitForURL(/\/team\?removed=1/);
+  ok("removing goes back to the team list", (await p.getByTestId("member-row").count()) === 1);
+  await t.goto(BASE + "/");
+  await t.waitForURL(/\/setup\/company|\/invite\//);
+  ok("a removed person loses access", true);
+
   ok("no page errors", errors.length === 0, errors.join(" | "));
   console.log(results.join("\n"));
   await b.close();

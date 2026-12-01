@@ -77,6 +77,7 @@ export const API_ERROR_CODES = [
   "invite_not_found",
   "invite_closed",
   "invite_wrong_account",
+  "member_not_found",
   "upstream_unavailable",
   "internal_error",
 ] as const;
@@ -179,6 +180,24 @@ export interface TeamMember {
   customRoleName: string | null;
   status: MembershipStatus;
   joinedAt: string;
+}
+
+/**
+ * One person's access, for the member screen (GET /v1/team/members/:id).
+ * Permission keys are strings here; @tradefast/permissions has the catalog.
+ */
+export interface MemberAccess {
+  membershipId: string;
+  role: CompanyRole;
+  customRoleId: string | null;
+  customRoleName: string | null;
+  status: MembershipStatus;
+  /** Set for this person only; null uses the role's scope. */
+  recordScope: "all" | "assigned" | null;
+  roleRecordScope: "all" | "assigned";
+  overrides: { permission: string; effect: "grant" | "deny" }[];
+  /** What they end up with (before two-step sign-in, for roles that need it). */
+  permissions: string[];
 }
 
 export const INVITE_STATUSES = ["pending", "accepted", "cancelled"] as const;

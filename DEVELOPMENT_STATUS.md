@@ -10,7 +10,7 @@ or real customer data exist.
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
 - [ ] Phase 02: Authentication and company accounts (built, steps 1–9 in PRs #10–#18, awaiting merge)
-- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–3 built)
+- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–4 built)
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
 - [ ] Phase 06: Scheduling dispatch
@@ -400,3 +400,26 @@ or real customer data exist.
 - Not tested: a real email provider (none chosen), native iOS and Android
   builds, the system share sheet on a phone.
 - Next: step 4, team management.
+
+### 2026-12-01: Phase 03 step 4, team management
+
+- Scope: managers with `team.manage` change a person's role and record scope,
+  allow or block single permissions, and suspend, reactivate or remove them.
+  Nobody changes themselves, only owners manage owners, and nobody gives more
+  than they have. Reactivating, or moving a subcontractor to a paid role,
+  needs a seat. Web member page with every permission; mobile member screen
+  with role and status. Decision 0015.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 165 of 165 (28 new in team_management.test.sql).
+  - API unit tests: 64 of 64 (7 new). API client and validation tests pass,
+    with new checks for the member routes and inputs.
+  - `pnpm db:rollback-test` and `supabase db lint`: passed.
+  - `pnpm e2e`: 269 of 269, including 14 new web checks (open a member,
+    change role, block and allow permissions, suspend, reactivate, remove,
+    and the person losing and regaining access) and 7 new mobile checks (a
+    general manager changes a role, suspends and reactivates on the phone).
+- Not built yet (kept in scope): changing single permissions and record
+  scope on the mobile app (shown read-only there for now).
+- Not tested: native iOS and Android builds.
+- Next: step 5, custom roles.

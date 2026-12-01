@@ -11,6 +11,9 @@ import {
   fieldErrors,
   inviteInput,
   inviteTokenInput,
+  memberOverrideInput,
+  memberUpdateInput,
+  permissionKey,
   useRecoveryCodeInput,
 } from "@tradefast/validation";
 import { createRemoteJWKSet } from "jose";
@@ -275,6 +278,53 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       return new Response(null, { status: 204, headers: { "x-request-id": ctx.requestId } });
     },
   },
+  // One person's access, for people who manage the team.
+  "/v1/team/members/:id": {
+    GET: async (ctx, params) => {
+      const { token, access } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.manage");
+      const member = await ctx.deps.team.memberAccess(token, memberId(params));
+      if (!member) throw new ApiError("member_not_found");
+      return json({ member }, ctx.requestId);
+    },
+    // Changes role, record scope and status, in that order. Each change is
+    // checked by the database and safe to repeat.
+    PATCH: async (ctx, params) => {
+      const { token, access } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.manage");
+      const id = memberId(params);
+      const input = await parseBody(ctx, memberUpdateInput);
+      if (input.role !== undefined) {
+        await ctx.deps.team.changeMemberRole(token, id, input.role, input.customRoleId ?? null);
+      }
+      if (input.recordScope !== undefined) {
+        await ctx.deps.team.setMemberScope(token, id, input.recordScope);
+      }
+      if (input.status !== undefined) {
+        await ctx.deps.team.setMemberStatus(token, id, input.status);
+      }
+      const member = await ctx.deps.team.memberAccess(token, id);
+      if (!member) throw new ApiError("member_not_found");
+      return json({ member }, ctx.requestId);
+    },
+  },
+  // Grant or deny one permission for one person ({ effect: null } clears it).
+  "/v1/team/members/:id/overrides/:permission": {
+    PUT: async (ctx, params) => {
+      const { token, access } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.manage");
+      const id = memberId(params);
+      const permission = permissionKey.safeParse(params["permission"] ?? "");
+      if (!permission.success) {
+        throw new ApiError("invalid_input", { permission: "Unknown permission" });
+      }
+      const { effect } = await parseBody(ctx, memberOverrideInput);
+      await ctx.deps.team.setMemberOverride(token, id, permission.data, effect);
+      const member = await ctx.deps.team.memberAccess(token, id);
+      if (!member) throw new ApiError("member_not_found");
+      return json({ member }, ctx.requestId);
+    },
+  },
   // What an invite link is for. No sign-in: the token is the secret.
   "/v1/invites/preview": {
     POST: async (ctx) => {
@@ -303,6 +353,12 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
 };
 
 /** Exact paths first, then patterns with one :param segment. */
+function memberId(params: Record<string, string>): string {
+  const id = params["id"] ?? "";
+  if (!isUuid(id)) throw new ApiError("member_not_found");
+  return id.toLowerCase();
+}
+
 function matchRoute(path: string): {
   route: Partial<Record<string, Handler>> | undefined;
   params: Record<string, string>;
