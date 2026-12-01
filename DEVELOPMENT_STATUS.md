@@ -1,11 +1,11 @@
 # Development status
 
-Phase 00 implemented on branch `phase-00/foundation`, awaiting owner review.
-Phases 01 to 19 not started. No features, database tables, hosted
-infrastructure or paid services exist.
+Phase 00 merged. Phase 01 (brand and design system) implemented in stacked
+pull requests #2 to #9, awaiting merge. Phases 02 to 19 not started. No
+features, database tables, hosted infrastructure or paid services exist.
 
-- [x] Phase 00: Foundation and documentation (awaiting review)
-- [ ] Phase 01: Brand and design system
+- [x] Phase 00: Foundation and documentation
+- [x] Phase 01: Brand and design system (awaiting merge)
 - [ ] Phase 02: Authentication and company accounts
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
@@ -52,3 +52,40 @@ infrastructure or paid services exist.
 - Next proposed task: Phase 01 (brand and design system) planning, after owner
   approval of Phase 00. Open decisions are in docs/OPEN_DECISIONS.md and
   docs/decisions/0004 and 0005.
+
+### 2026-12-01: Phase 01 brand and design system
+
+- Scope: owner approved the Phase 01 plan with its defaults (working name
+  TradeFast, Inter, working wordmark, theme follows device, light mint #0A6E55
+  and blue #2563EB). Built in stacked pull requests, one per step:
+  1. Design tokens and dark, light and outdoor themes with contrast tests (#2).
+  2. Inter font and type scale for web and native (#3).
+  3. Working wordmark and app icon, not a final trademark (#4).
+  4. Core web components and the web style guide, decision 0006 (#5).
+  5. Core mobile components and the mobile style guide (#6).
+  6. Web and mobile app shells with navigation for every department (#7),
+     plus a follow-up wordmark accessibility fix.
+  7. Living style guides: built inside steps 4 and 5, so no separate pull request.
+  8. Static designs: owner dashboard, estimate builder, technician current job (#8).
+  9. Decision 0007 and docs/DESIGN_SYSTEM_IMPLEMENTATION.md (#9).
+- Owner reviewed the three screens and the wordmark on 2026-12-01: approved.
+- Environment: Linux cloud workspace, Node 24.23.0, pnpm 12.25.1, headless
+  Chromium with Playwright and axe-core 4.14.1.
+- Tests run and results:
+  - `pnpm check` (format, lint, typecheck, test, build): passed. Lint and
+    typecheck 19 of 19 workspaces; 156 tests (136 in `@tradefast/ui`); build
+    5 of 5 (3 Next.js apps, Expo web export, Worker dry run).
+  - Contrast tests confirmed to fail when a color is changed to a failing value.
+  - axe-core in Chromium with contrast: 0 violations on the web style guide,
+    shell, dashboard and estimate in all three themes, and the mobile job
+    screen in light and dark. Mobile My Work reports only the best-practice
+    `region` rule for the Expo web tab bar.
+  - No horizontal overflow and no touch target under 44px at iPhone 13 width.
+  - CI (check and secret scan) passed on pull requests #2 to #8.
+- Not tested: native iOS and Android builds and devices, screen readers on
+  real devices (VoiceOver, TalkBack).
+- Known gaps: mobile theme choice not persisted; RN Switch is 20px tall on web
+  only. Details in docs/DESIGN_SYSTEM_IMPLEMENTATION.md.
+- Blockers: none.
+- Next proposed task: Phase 02 (authentication and company accounts) planning,
+  after owner approval.
