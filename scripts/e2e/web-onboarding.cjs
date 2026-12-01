@@ -74,7 +74,7 @@ async function axe(p, name) {
   await checklist.waitFor();
   ok(
     "the dashboard shows the setup checklist",
-    await p.getByText("Finish setting up (1 of 5)").isVisible(),
+    await p.getByText("Finish setting up (1 of 6)").isVisible(),
   );
   await p.getByRole("link", { name: "Continue setup" }).click();
   await p.waitForURL(/\/onboarding\/services/);
@@ -116,8 +116,65 @@ async function axe(p, name) {
 
   // Team: skip for now.
   await p.getByRole("button", { name: "Skip for now" }).click();
-  await p.waitForURL(/\/onboarding\/settings/);
+  await p.waitForURL(/\/onboarding\/import/);
   ok("skipping goes on to the next step", true);
+
+  // Import: a CSV of team invites with one good row and two bad ones.
+  await p.getByRole("link", { name: "Import team invites" }).click();
+  await p.waitForURL(/\/imports\/new/);
+  const csv = [
+    'Name,"E-mail",Job title',
+    `"Lee, Jr.",lee-${run}@example.test,Technician`,
+    "Bad,not-an-email,Technician",
+    `Own,own-${run}@example.test,Owner`,
+  ].join("\r\n");
+  await p.getByLabel("CSV file", { exact: true }).setInputFiles({
+    name: "team.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
+  await p.getByTestId("import-summary").waitFor();
+  ok(
+    "columns are matched by name",
+    (await p.getByLabel("Email", { exact: true }).inputValue()) === "1" &&
+      (await p.getByLabel("Role", { exact: true }).inputValue()) === "2",
+  );
+  ok(
+    "the preview finds the problem rows before importing",
+    (await p.getByTestId("import-summary").innerText()).startsWith(
+      "1 row is ready. 2 rows have problems",
+    ),
+  );
+  ok(
+    "with the reason on each row",
+    await p.getByRole("cell", { name: '"Owner" isn\'t a role here' }).isVisible(),
+  );
+  await p.getByLabel("Role", { exact: true }).selectOption("-1");
+  ok(
+    "a required column can't be left out",
+    await p.getByText("Choose the column with role").isVisible(),
+  );
+  await p.getByLabel("Role", { exact: true }).selectOption("2");
+  await axe(p, "import preview");
+  await p.screenshot({ path: `${shots}/web-import-preview.png`, fullPage: true });
+  await p.getByRole("button", { name: "Import 1 row" }).click();
+  await p.waitForURL(/\/imports\/[0-9a-f-]{36}/);
+  ok(
+    "the run shows what came in and what was skipped",
+    (await p.getByTestId("import-errors").locator("li").count()) === 2,
+  );
+  await axe(p, "import result");
+  await p.goto(BASE + "/team");
+  ok(
+    "the imported invite is on the team page",
+    await p.getByText(`lee-${run}@example.test`).isVisible(),
+  );
+  await p.goto(BASE + "/imports");
+  ok("the history lists the import", await p.getByRole("link", { name: "team.csv" }).isVisible());
+  await p.goto(BASE + "/onboarding/import");
+  await p.getByRole("button", { name: "Continue" }).click();
+  await p.waitForURL(/\/onboarding\/settings/);
+  ok("the import step can be finished", true);
 
   // Settings.
   await p.getByLabel("Business phone").fill("call us");
@@ -145,7 +202,7 @@ async function axe(p, name) {
   );
 
   await p.goto(BASE + "/");
-  ok("the checklist counts progress", await p.getByText("Finish setting up (4 of 5)").isVisible());
+  ok("the checklist counts progress", await p.getByText("Finish setting up (5 of 6)").isVisible());
   ok(
     "and shows the skipped step",
     await p.getByRole("link", { name: "Skipped, finish now" }).isVisible(),

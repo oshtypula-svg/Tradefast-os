@@ -13,6 +13,8 @@ import {
   ONBOARDING_STEPS,
   requiresMfa,
   type OnboardingStep,
+  type ImportRowError,
+  type ImportRun,
   type TeamInvite,
   type WorkspacePreferences,
 } from "@tradefast/types";
@@ -22,6 +24,10 @@ import {
   companySettingsInput,
   onboardingStepInput,
   interfaceModeInput,
+  checkInviteRows,
+  importRequestInput,
+  MAX_IMPORT_ROWS,
+  rowErrors,
   createCompanyInput,
   fieldErrors,
   inviteInput,
@@ -39,6 +45,7 @@ import { supabaseCompanyStore, type CompanyStore } from "./companies";
 import { inviteEmail, mailpitMailer, noMailer, type Mailer } from "./mail";
 import { supabaseSessionStore, type SessionStore } from "./sessions";
 import { supabaseTeamStore, type TeamStore } from "./team";
+import { rowRequestKey, supabaseImportStore, type ImportStore } from "./imports";
 import { ApiError, errorResponse, json, preflight, readJson, withCors } from "./http";
 import {
   requestedCompanyId,
@@ -67,6 +74,7 @@ export interface Deps {
   companies: CompanyStore;
   sessions: SessionStore;
   team: TeamStore;
+  imports: ImportStore;
   mailer: Mailer;
   /** Base of links in emails, without a trailing slash. */
   appUrl: string;
@@ -455,6 +463,86 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       return json({ companyId }, ctx.requestId);
     },
   },
+  // CSV imports. The apps read and map the file; every row is checked again
+  // here, and each row's record is made with its own retry-safe key.
+  "/v1/imports": {
+    GET: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "data.import");
+      return json(
+        { imports: await ctx.deps.imports.list(token, membership.companyId) },
+        ctx.requestId,
+      );
+    },
+    POST: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "data.import");
+      const key = idempotencyKey(ctx.request);
+      const input = await parseBody(ctx, importRequestInput);
+      if (input.rows.length > MAX_IMPORT_ROWS[input.kind]) {
+        throw new ApiError("invalid_input", {
+          rows: `Import ${MAX_IMPORT_ROWS[input.kind]} rows or fewer at a time`,
+        });
+      }
+      // Each kind also needs the permission to make its records.
+      if (input.kind === "team_invites") requirePermission(access, "team.invite");
+      const companyId = membership.companyId;
+      const run = await ctx.deps.imports.start(
+        token,
+        companyId,
+        { kind: input.kind, fileName: input.fileName, totalRows: input.rows.length },
+        key,
+      );
+      // A retry of a finished run returns it as it was.
+      if (run.existing && run.status === "completed") {
+        return json({ import: withoutExisting(run) }, ctx.requestId);
+      }
+      const checked = checkInviteRows(input.rows, await ctx.deps.team.roles(token, companyId));
+      const errors: ImportRowError[] = rowErrors(checked);
+      let imported = 0;
+      for (const row of checked) {
+        if ("error" in row) continue;
+        try {
+          const made = await ctx.deps.team.createInvite(
+            token,
+            companyId,
+            row.value,
+            await rowRequestKey(key, row.line),
+          );
+          await sendInvite(ctx, {
+            email: row.value.email,
+            token: made.token,
+            role: row.value.role,
+          });
+          imported += 1;
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+          errors.push({
+            line: row.line,
+            message: IMPORT_ROW_MESSAGES[error.code] ?? "Couldn't invite",
+          });
+        }
+      }
+      errors.sort((a, b) => a.line - b.line);
+      const done = await ctx.deps.imports.finish(token, run.id, {
+        imported,
+        failed: input.rows.length - imported,
+        errors: errors.slice(0, 500),
+      });
+      return json({ import: done }, ctx.requestId, 201);
+    },
+  },
+  "/v1/imports/:id": {
+    GET: async (ctx, params) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "data.import");
+      const id = params["id"] ?? "";
+      if (!isUuid(id)) throw new ApiError("import_not_found");
+      const run = await ctx.deps.imports.get(token, membership.companyId, id.toLowerCase());
+      if (!run) throw new ApiError("import_not_found");
+      return json({ import: run }, ctx.requestId);
+    },
+  },
   // The caller's workspace (from their role) and their own interface mode.
   // Everyone in the company may read and set their own; nothing here grants
   // access, which stays with their permissions.
@@ -478,6 +566,21 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       return json({ access }, ctx.requestId);
     },
   },
+};
+
+function withoutExisting(run: ImportRun & { existing: boolean }): ImportRun {
+  const copy: ImportRun & { existing?: boolean } = { ...run };
+  delete copy.existing;
+  return copy;
+}
+
+/** Why one row of an import wasn't imported, in words for the person. */
+const IMPORT_ROW_MESSAGES: Partial<Record<string, string>> = {
+  already_on_team: "Already on the team",
+  already_invited: "Already has an open invite",
+  seat_limit_reached: "No seats left on the plan",
+  not_allowed: "You can't give that role",
+  invalid_input: "That role can't be used here",
 };
 
 function workspacePreferences(
@@ -606,6 +709,7 @@ export function depsFromEnv(env: Env): Deps {
     companies: supabaseCompanyStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
     sessions: supabaseSessionStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
     team: supabaseTeamStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
+    imports: supabaseImportStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
     mailer: env.MAIL_API_URL
       ? mailpitMailer({ url: env.MAIL_API_URL, from: env.MAIL_FROM ?? "team@tradefast.test" })
       : noMailer,

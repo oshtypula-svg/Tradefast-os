@@ -307,12 +307,16 @@ const MOBILE = "http://localhost:8082";
   await m.getByRole("button", { name: "Save and continue" }).filter({ visible: true }).click();
   await m.getByRole("button", { name: "Open the team screen" }).filter({ visible: true }).waitFor();
   await m.getByRole("button", { name: "Continue" }).filter({ visible: true }).click();
+  await m.getByText("Start from a spreadsheet").filter({ visible: true }).first().waitFor();
+  ok("the import step points to the web for files", true);
+  await axeM("mobile setup import");
+  await m.getByRole("button", { name: "Skip for now" }).filter({ visible: true }).click();
   await m.waitForTimeout(800);
   await m.goto(MOBILE + "/");
   await card.waitFor({ timeout: 15000 });
   ok(
     "the card follows along",
-    (await card.getByText("Skipped", { exact: true }).count()) === 1 &&
+    (await card.getByText("Skipped", { exact: true }).count()) === 2 &&
       (await card.getByText("Done", { exact: true }).count()) === 4,
   );
 

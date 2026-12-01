@@ -12,6 +12,7 @@ import type {
   SentInvite,
   SessionInfo,
   TeamOverview,
+  ImportRun,
   InterfaceMode,
   WorkspacePreferences,
 } from "@tradefast/types";
@@ -21,6 +22,7 @@ import type {
   CompanyServicesInput,
   CompanySettingsInput,
   CustomRoleInput,
+  ImportRequestInput,
   InviteInput,
   MemberUpdateInput,
 } from "@tradefast/validation";
@@ -132,6 +134,16 @@ export interface ApiClient {
   workspace(companyId: string): Promise<WorkspacePreferences>;
   /** Sets the caller's own interface mode; null goes back to their role's default. */
   setInterfaceMode(companyId: string, mode: InterfaceMode | null): Promise<WorkspacePreferences>;
+  /** The company's import runs, newest first. Needs data.import. */
+  imports(companyId: string): Promise<ImportRun[]>;
+  /** One run with its refused lines. */
+  importRun(companyId: string, runId: string): Promise<ImportRun>;
+  /** Imports mapped rows. A retry with the same key returns the same run. */
+  createImport(
+    companyId: string,
+    input: ImportRequestInput,
+    requestKey: string,
+  ): Promise<ImportRun>;
 }
 
 interface RequestOptions {
@@ -316,5 +328,22 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           body: { mode },
         })
       ).workspace,
+    imports: async (companyId) =>
+      (await request<{ imports: ImportRun[] }>("/v1/imports", { companyId })).imports,
+    importRun: async (companyId, runId) =>
+      (
+        await request<{ import: ImportRun }>(`/v1/imports/${encodeURIComponent(runId)}`, {
+          companyId,
+        })
+      ).import,
+    createImport: async (companyId, input, requestKey) =>
+      (
+        await request<{ import: ImportRun }>("/v1/imports", {
+          method: "POST",
+          companyId,
+          body: input,
+          idempotencyKey: requestKey,
+        })
+      ).import,
   };
 }

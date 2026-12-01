@@ -9,6 +9,7 @@ export const ONBOARDING_PATHS: Partial<Record<OnboardingStep, string>> = {
   services: "/onboarding/services",
   workspace: "/onboarding/workspace",
   team: "/onboarding/team",
+  import: "/onboarding/import",
   settings: "/onboarding/settings",
 };
 

@@ -80,6 +80,7 @@ export const API_ERROR_CODES = [
   "member_not_found",
   "role_not_found",
   "role_name_taken",
+  "import_not_found",
   "upstream_unavailable",
   "internal_error",
 ] as const;
@@ -157,16 +158,10 @@ export const ONBOARDING_STEP_LABELS: Record<OnboardingStep, string> = {
 };
 
 /**
- * Steps with a screen so far. Import joins when its screens are built
- * (Phase 03 step 8); until then it doesn't show.
+ * Steps with a screen. Every step has one since Phase 03 step 8; the list
+ * stays so a future step can be added before its screen.
  */
-export const ONBOARDING_READY: readonly OnboardingStep[] = [
-  "company",
-  "services",
-  "workspace",
-  "team",
-  "settings",
-];
+export const ONBOARDING_READY: readonly OnboardingStep[] = ONBOARDING_STEPS;
 
 export function visibleOnboardingSteps(): OnboardingStep[] {
   return ONBOARDING_STEPS.filter((s) => ONBOARDING_READY.includes(s));
@@ -360,4 +355,38 @@ export interface InvitePreview {
   invitedBy: string | null;
   state: "open" | "accepted" | "cancelled" | "expired";
   expiresAt: string;
+}
+
+/**
+ * What a CSV import can bring in. Team invites come first (Phase 03);
+ * customers and equipment join in Phase 04 and the pricebook in Phase 05,
+ * on the same framework.
+ */
+export const IMPORT_KINDS = ["team_invites"] as const;
+export type ImportKind = (typeof IMPORT_KINDS)[number];
+
+export const IMPORT_KIND_LABELS: Record<ImportKind, string> = {
+  team_invites: "Team invites",
+};
+
+/** One row that wasn't imported. `line` is the line in the file (the header is line 1). */
+export interface ImportRowError {
+  line: number;
+  message: string;
+}
+
+/** An import run, as GET /v1/imports and POST /v1/imports return it. */
+export interface ImportRun {
+  id: string;
+  kind: ImportKind;
+  fileName: string;
+  /** "running" only while the run is in progress or if it stopped part way. */
+  status: "running" | "completed";
+  totalRows: number;
+  importedRows: number;
+  failedRows: number;
+  createdAt: string;
+  createdByName: string | null;
+  /** Present on a single run (GET /v1/imports/:id and POST); left out of lists. */
+  errors?: ImportRowError[];
 }
