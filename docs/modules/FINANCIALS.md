@@ -1,0 +1,5 @@
+# FINANCIALS
+Operational finance, not formal accounting replacement initially. Revenue, direct costs, gross profit, overhead, operating profit, AR/AP, cash and debt; date/department/project/customer filters. P&L exports, cash/accrual only with sufficient data. Break-even, true labor cost, billable utilization, pricing, budgets, growth and debt simulators, 8-week cash forecast with scenarios, reserves, payroll, taxes, collections and retainage. Bank CSV then authorized provider; categorization, receipt matching, reconciliation, duplicate prevention. QuickBooks controlled sync, mapping and IDs. KPIs: margins, revenue per employee/truck, ticket, conversion, CAC, DSO, runway, inventory turnover, debt coverage, recurring revenue and callbacks. Period locks, approvals, accountant access; AI never moves funds.
+
+## Acceptance gate
+Implement authorized end-to-end workflows on applicable platforms; test tenant isolation, validation, errors, audit, offline where applicable, accessibility and integration with linked records. Document schema/API and unresolved decisions before implementation.

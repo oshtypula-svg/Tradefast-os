@@ -1,0 +1,2 @@
+# Open decisions
+Brand/trademark/domain; final design and accessibility; provider/version compatibility and costs; database schemas/API contracts; offline expiry and conflict UX; payment processor and mobile store billing; AI quotas and data licensing; engineering method validation; supplier/social/telephony integrations and approvals; legal retention/privacy/consent; pricing and customer validation; staffing and realistic schedule. Owner approval required for material decisions. Phase files after 00 are outlines, not exhaustive implementation tickets.

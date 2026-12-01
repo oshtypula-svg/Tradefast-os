@@ -1,0 +1,5 @@
+# ENGINEERING
+Deterministic offline calculators: load, duct, airflow, static, psychrometrics, ventilation, gas pipe, refrigerant, electrical, takeoff and energy. Residential room/zone/building loads using climate, envelope, infiltration, occupants, gains, ventilation and ducts; report inputs and assumptions. Equipment selection by actual design capacity, sensible/latent, compatibility and altitude. Duct geometry, fittings, equivalent length, friction, supply/return/registers and balancing. Commercial load/ventilation later. Blueprint PDF scale calibration, AI-assisted takeoff/BOM/estimate with human verification. Validate methods and obtain licenses before Manual J/S/D or compliance claims. Connected instruments later.
+
+## Acceptance gate
+Implement authorized end-to-end workflows on applicable platforms; test tenant isolation, validation, errors, audit, offline where applicable, accessibility and integration with linked records. Document schema/API and unresolved decisions before implementation.

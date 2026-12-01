@@ -1,0 +1,5 @@
+# MARKETING
+CRM attribution from lead to booked revenue/profit; content calendar, AI captions/scripts from approved photos, branding, approvals, publishing and analytics. Google Business Profile, Facebook, Instagram, TikTok, YouTube, LinkedIn subject to API approval. WordPress, Search Console, analytics, SEO audits, service/location pages, blog drafts, forms to CRM, conversion tracking; hosted websites later. Honest review requests, draft replies, no gating/fake reviews. Ads/LSA/Meta/TikTok with explicit budgets. Follow-ups for leads, missed calls, estimates, invoices, maintenance and aging equipment; consent, opt-out, quiet hours. AI receptionist later: calls/SMS/chat, verification, booking, emergency escalation, human transfer, recording consent, multilingual.
+
+## Acceptance gate
+Implement authorized end-to-end workflows on applicable platforms; test tenant isolation, validation, errors, audit, offline where applicable, accessibility and integration with linked records. Document schema/API and unresolved decisions before implementation.

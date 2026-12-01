@@ -1,0 +1,3 @@
+# TradeFast OS — development handoff
+Version 1.0 planning baseline | 2026-12-01 | Aurora Development Group LLC
+This is a new project, not a fork of EstiFast, MarginFast or HomeTemp. Extract into an empty folder and open in Claude Code. Read CLAUDE.md, docs/MASTER_PRODUCT_SPEC.md and docs/phases/PHASE-00.md. Paste prompts/START.md. Keep this baseline in Git; future improvements are versioned change requests. No application code is included. All provider choices, prices, timelines and technical details are proposals unless explicitly approved. This is a consolidated specification, not a verbatim chat transcript.
