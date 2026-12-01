@@ -5,6 +5,7 @@ import {
   createCompanyInput,
   emailCode,
   recoveryCode,
+  businessSettingsInput,
   fieldErrors,
   isTimeZone,
   newPasswordInput,
@@ -268,5 +269,44 @@ describe("onboarding inputs", () => {
         units: "metric",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("business settings", () => {
+  const ok = {
+    hours: [
+      { closed: true },
+      ...Array.from({ length: 5 }, () => ({ closed: false, open: "08:00", close: "17:00" })),
+      { closed: true, open: "09:00" },
+    ],
+    tax: { label: "Sales tax", defaultRateBp: 825, registration: " ", pricesIncludeTax: false },
+    formats: { currency: "USD", dateFormat: "mdy", weekStartsOn: 0 },
+  };
+
+  it("accepts a normal week and drops times on closed days", () => {
+    const parsed = businessSettingsInput.parse(ok);
+    expect(parsed.hours?.[6]).toEqual({ closed: true });
+    expect(parsed.tax.registration).toBeNull();
+  });
+
+  it("refuses bad hours, rates and currencies", () => {
+    const late = {
+      ...ok,
+      hours: [{ closed: false, open: "17:00", close: "08:00" }, ...ok.hours.slice(1)],
+    };
+    expect(fieldErrors(businessSettingsInput.safeParse(late).error!)["hours.0.close"]).toBe(
+      "Close after you open",
+    );
+    expect(businessSettingsInput.safeParse({ ...ok, hours: ok.hours.slice(1) }).success).toBe(
+      false,
+    );
+    expect(
+      businessSettingsInput.safeParse({ ...ok, tax: { ...ok.tax, defaultRateBp: 10001 } }).success,
+    ).toBe(false);
+    expect(
+      businessSettingsInput.safeParse({ ...ok, formats: { ...ok.formats, currency: "XYZ" } })
+        .success,
+    ).toBe(false);
+    expect(businessSettingsInput.safeParse({ ...ok, hours: null }).success).toBe(true);
   });
 });

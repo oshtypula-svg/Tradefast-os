@@ -148,12 +148,39 @@ async function owner(b, name, company) {
           countryCode: "US",
         }),
       });
-      return { company: company.status, patch: patch.status, token: session.access_token };
+      const more = {};
+      for (const [method, path, body] of [
+        ["GET", "/v1/onboarding"],
+        ["GET", "/v1/workspace"],
+        ["PUT", "/v1/workspace", { mode: "simple" }],
+        ["GET", "/v1/imports"],
+        ["GET", "/v1/company/business-settings"],
+        [
+          "PUT",
+          "/v1/company/business-settings",
+          {
+            hours: null,
+            tax: { label: "Tax", defaultRateBp: 0, registration: null, pricesIncludeTax: false },
+            formats: { currency: "USD", dateFormat: "mdy", weekStartsOn: 0 },
+          },
+        ],
+      ]) {
+        const r = await fetch(`${api}${path}`, {
+          method,
+          headers: { ...auth, "x-company-id": bravoId, "content-type": "application/json" },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        more[`${method} ${path}`] = r.status;
+      }
+      return { company: company.status, patch: patch.status, more, token: session.access_token };
     },
     { api: API, bravoId: bravo.companyId },
   );
   ok("API: reading another company is 404", probe.company === 404, String(probe.company));
   ok("API: changing another company is 404", probe.patch === 404, String(probe.patch));
+  for (const [route, status] of Object.entries(probe.more)) {
+    ok(`API: ${route} for another company is 404`, status === 404, String(status));
+  }
 
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   if (key) {

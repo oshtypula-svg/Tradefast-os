@@ -24,6 +24,7 @@ import {
   companySettingsInput,
   onboardingStepInput,
   interfaceModeInput,
+  businessSettingsInput,
   checkInviteRows,
   importRequestInput,
   MAX_IMPORT_ROWS,
@@ -299,6 +300,26 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
         { onboarding: await loadOnboarding(ctx, token, membership.companyId) },
         ctx.requestId,
       );
+    },
+  },
+  // Opening hours, tax defaults and number formats. Everyone in the company
+  // reads them (documents and schedules use them); company.edit changes them.
+  "/v1/company/business-settings": {
+    GET: async (ctx) => {
+      const { token, membership } = await authenticateForCompany(ctx);
+      const settings = await ctx.deps.companies.businessSettings(token, membership.companyId);
+      if (!settings) throw new ApiError("not_a_member");
+      return json({ settings }, ctx.requestId);
+    },
+    PUT: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "company.edit");
+      const input = await parseBody(ctx, businessSettingsInput);
+      if (!(await ctx.deps.companies.saveBusinessSettings(token, membership.companyId, input))) {
+        throw new ApiError("not_allowed");
+      }
+      const settings = await ctx.deps.companies.businessSettings(token, membership.companyId);
+      return json({ settings }, ctx.requestId);
     },
   },
   // The team: members, open invites and seats.

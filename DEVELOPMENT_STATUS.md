@@ -2,15 +2,16 @@
 
 Phases 00 and 01 merged. Phase 02 (authentication and company accounts) is
 built: all 9 steps are in stacked PRs #10 to #18, waiting for the owner to
-merge. Phase 03 (permissions, onboarding and workspaces) is being built with
-the plan's defaults, in stacked PRs on top of Phase 02. Phases 04 to 19 not
-started. No hosted infrastructure, paid services
+merge. Phase 03 (permissions, onboarding and workspaces) is built with the
+plan's defaults: all 9 steps are in stacked PRs #19 to #27 on top of Phase
+02, waiting for the owner to merge. Phases 04 to 19 not started; Phase 04
+waits for the owner's approval. No hosted infrastructure, paid services
 or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
 - [ ] Phase 02: Authentication and company accounts (built, steps 1–9 in PRs #10–#18, awaiting merge)
-- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–5 built)
+- [ ] Phase 03: Permissions onboarding workspaces (built, steps 1–9 in PRs #19–#27, awaiting merge)
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
 - [ ] Phase 06: Scheduling dispatch
@@ -518,3 +519,44 @@ or real customer data exist.
   decision 0019: background runs for large imports, which needs approval.
 - Not tested: native iOS and Android builds.
 - Next: step 9, company settings and the Phase 03 security pass.
+
+### 2026-12-01: Phase 03 step 9, business settings, security pass and wrap-up
+
+- Scope: business hours, tax (name, the company's own default rate,
+  registration number, prices include tax) and formats (currency, date
+  format, week start) on the company, readable by every member and
+  changeable with `company.edit`; web page under Settings, Business
+  settings (read-only for others). Security pass: a cross-company database
+  test over every Phase 03 table and function, an API permission matrix
+  (every role template against 15 routes), browser cross-company checks for
+  the new endpoints, and axe in three themes on the new pages, which found
+  and fixed low-contrast plain links in dark. Decision 0020.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 272 of 272 (10 new in company_settings.test.sql, 38 in
+    phase03_isolation.test.sql).
+  - API unit tests: 98 of 98 (13 new: business settings routes and the
+    permission matrix). Validation: 41 in auth-company.test.ts (new hours
+    and tax rules).
+  - `pnpm db:rollback-test` and `supabase db lint --fail-on warning`: passed.
+  - `pnpm e2e`: 361 of 361 (API smoke 24, web headers 11, web sign-in 24,
+    web companies 23, web team 58, web onboarding 45, mobile team 28, web
+    security 29, other sign-in (off) 4, mobile sign-in 42, cross-company 18,
+    themes and accessibility 55).
+- Phase 03 done criteria from the plan: permissions checked on the server
+  for every route and in the database for every table, cross-company tests
+  for every new table, role templates, custom roles and per-person
+  permissions, team invites with seats, onboarding, workspaces and modes,
+  CSV import with preview and run-once, and accessibility in light, dark
+  and outdoor: all pass.
+- Not built yet (kept in scope): on the phone, per-person permission
+  editing, custom role editing, importing and business settings editing;
+  record search and full quick-create forms (with the records in Phases 04
+  to 08); customer and platform-admin workspaces (Phases 12 and 18);
+  customer, equipment and pricebook imports (Phases 04 and 05); tax by
+  address and holiday closures. Proposal awaiting approval: background runs
+  for large imports (decision 0019).
+- Not tested: native iOS and Android builds on devices, real email
+  delivery, a penetration test.
+- Next: owner review and merge of PRs #10 to #27, in order, and approval
+  to plan Phase 04 (CRM and equipment).

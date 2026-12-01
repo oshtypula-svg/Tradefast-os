@@ -390,3 +390,46 @@ export interface ImportRun {
   /** Present on a single run (GET /v1/imports/:id and POST); left out of lists. */
   errors?: ImportRowError[];
 }
+
+/** Currencies a company can work in; more join with payments (Phase 08). */
+export const CURRENCIES = ["USD", "CAD", "MXN", "EUR", "GBP", "AUD"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+export const DATE_FORMATS = ["mdy", "dmy", "ymd"] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+
+/** One day's opening hours, "HH:MM" in the company's time zone. */
+export interface DayHours {
+  closed: boolean;
+  open?: string;
+  close?: string;
+}
+
+/** Response of GET and PUT /v1/company/business-settings. */
+export interface BusinessSettings {
+  /** Sunday first; null until the company sets them. */
+  hours: DayHours[] | null;
+  tax: {
+    label: string;
+    /** The company's own default rate in basis points (825 = 8.25%); null for none. */
+    defaultRateBp: number | null;
+    registration: string | null;
+    pricesIncludeTax: boolean;
+  };
+  formats: {
+    currency: Currency;
+    dateFormat: DateFormat;
+    /** 0 = Sunday, 1 = Monday. */
+    weekStartsOn: 0 | 1;
+  };
+}
+
+export const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;

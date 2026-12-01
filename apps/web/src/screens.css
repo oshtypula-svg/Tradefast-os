@@ -870,3 +870,28 @@ a.tf-account__item {
   gap: var(--tf-space-1);
   color: var(--tf-color-text);
 }
+
+/* Business hours: one row per day. */
+.tf-hours__day {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(110px, 140px) minmax(110px, 140px);
+  gap: var(--tf-space-3);
+  align-items: center;
+}
+.tf-hours__day .tf-field {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .tf-hours__day {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tf-hours__day > .tf-check {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Plain links in page content follow the theme (the browser's blue fails contrast in dark). */
+.tf-shell__main a:not([class]) {
+  color: var(--tf-color-primary);
+  font-weight: 600;
+}

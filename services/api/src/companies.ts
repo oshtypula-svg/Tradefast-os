@@ -1,4 +1,5 @@
 import type {
+  BusinessSettings,
   CompanyProfile,
   HvacCategory,
   MeasurementUnits,
@@ -7,6 +8,7 @@ import type {
   OnboardingStep,
 } from "@tradefast/types";
 import type {
+  BusinessSettingsInput,
   CompanyProfileInput,
   CompanyServicesInput,
   CompanySettingsInput,
@@ -30,6 +32,14 @@ export interface CompanyStore {
   ): Promise<CompanyProfile | null>;
   /** Null when the caller can't change the company. */
   onboarding(token: string, companyId: string): Promise<Onboarding | null>;
+  /** Opening hours, tax defaults and formats; any member can read them. */
+  businessSettings(token: string, companyId: string): Promise<BusinessSettings | null>;
+  /** Returns false when the database refused the change. */
+  saveBusinessSettings(
+    token: string,
+    companyId: string,
+    input: BusinessSettingsInput,
+  ): Promise<boolean>;
   /** Returns false when the database refused the change. */
   saveServices(token: string, companyId: string, input: CompanyServicesInput): Promise<boolean>;
   saveSettings(token: string, companyId: string, input: CompanySettingsInput): Promise<boolean>;
@@ -40,6 +50,20 @@ export interface CompanyStore {
     status: OnboardingStatus | null,
   ): Promise<void>;
 }
+
+interface BusinessRow {
+  business_hours: BusinessSettings["hours"];
+  tax_label: string;
+  default_tax_rate_bp: number | null;
+  tax_registration: string | null;
+  prices_include_tax: boolean;
+  currency: BusinessSettings["formats"]["currency"];
+  date_format: BusinessSettings["formats"]["dateFormat"];
+  week_starts_on: 0 | 1;
+}
+
+const BUSINESS_COLUMNS =
+  "business_hours,tax_label,default_tax_rate_bp,tax_registration,prices_include_tax,currency,date_format,week_starts_on";
 
 interface OnboardingRow {
   categories: HvacCategory[];
@@ -208,6 +232,46 @@ export function supabaseCompanyStore(options: {
           categories: input.categories,
           service_radius_miles: input.serviceRadiusMiles,
           service_postal_codes: input.servicePostalCodes,
+        }),
+      });
+      return ((await response.json()) as unknown[]).length > 0;
+    },
+
+    async businessSettings(token, companyId) {
+      const query = new URLSearchParams({ select: BUSINESS_COLUMNS, id: `eq.${companyId}` });
+      const rows = (await (await call(`companies?${query}`, token)).json()) as BusinessRow[];
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        hours: r.business_hours,
+        tax: {
+          label: r.tax_label,
+          defaultRateBp: r.default_tax_rate_bp,
+          registration: r.tax_registration,
+          pricesIncludeTax: r.prices_include_tax,
+        },
+        formats: {
+          currency: r.currency,
+          dateFormat: r.date_format,
+          weekStartsOn: r.week_starts_on,
+        },
+      };
+    },
+
+    async saveBusinessSettings(token, companyId, input) {
+      const query = new URLSearchParams({ select: "id", id: `eq.${companyId}` });
+      const response = await call(`companies?${query}`, token, {
+        method: "PATCH",
+        headers: { prefer: "return=representation" },
+        body: JSON.stringify({
+          business_hours: input.hours,
+          tax_label: input.tax.label,
+          default_tax_rate_bp: input.tax.defaultRateBp,
+          tax_registration: input.tax.registration,
+          prices_include_tax: input.tax.pricesIncludeTax,
+          currency: input.formats.currency,
+          date_format: input.formats.dateFormat,
+          week_starts_on: input.formats.weekStartsOn,
         }),
       });
       return ((await response.json()) as unknown[]).length > 0;

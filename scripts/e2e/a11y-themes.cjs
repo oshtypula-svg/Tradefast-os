@@ -126,9 +126,12 @@ async function mobileThemes(p, name) {
   for (const [route, heading] of [
     ["/company", "Company profile"],
     ["/security", "Security"],
+    ["/settings", "Settings"],
+    ["/settings/business", "Business settings"],
+    ["/imports/new", "Import team invites"],
   ]) {
     await p.goto(WEB + route);
-    await p.getByRole("heading", { name: heading }).waitFor();
+    await p.getByRole("heading", { name: heading }).first().waitFor();
     await webThemes(p, heading.toLowerCase());
   }
 

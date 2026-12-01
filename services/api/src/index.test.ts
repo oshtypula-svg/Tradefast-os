@@ -2,12 +2,15 @@ import {
   isPermission,
   resolvePermissions,
   type CustomRoleSummary,
+  type Permission,
   type PermissionOverride,
 } from "@tradefast/permissions";
 import { SignJWT, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Principal } from "./auth";
+import { COMPANY_ROLES } from "@tradefast/types";
 import type {
+  BusinessSettings,
   CompanyProfile,
   CompanyRole,
   ImportRun,
@@ -265,9 +268,23 @@ function fakeCompanies(): CompanyStore & {
   const rows = new Map<string, CompanyProfile>([[NORTH, profile(NORTH, "North Air")]]);
   const steps = new Map<string, Partial<Record<OnboardingStep, OnboardingStatus>>>();
   const byKey = new Map<string, string>();
+  const business = new Map<string, BusinessSettings>();
+  const defaults: BusinessSettings = {
+    hours: null,
+    tax: { label: "Sales tax", defaultRateBp: null, registration: null, pricesIncludeTax: false },
+    formats: { currency: "USD", dateFormat: "mdy", weekStartsOn: 0 },
+  };
   return {
     rows,
     byKey,
+    async businessSettings(_t, id) {
+      return rows.has(id) ? (business.get(id) ?? defaults) : null;
+    },
+    async saveBusinessSettings(_t, id, input) {
+      if (!rows.has(id)) return false;
+      business.set(id, input as BusinessSettings);
+      return true;
+    },
     async create(token, input, key) {
       const existing = byKey.get(key);
       if (existing) return existing;
@@ -1410,5 +1427,96 @@ describe("CSV imports", () => {
       deps,
     );
     expect(missing.status).toBe(404);
+  });
+});
+
+describe("business settings", () => {
+  const as = async (sub: string, aal: "aal1" | "aal2" = "aal1") => ({
+    authorization: `Bearer ${await token({ sub, aal })}`,
+    "x-company-id": NORTH,
+    "content-type": "application/json",
+  });
+  const call = (method: string, h: Record<string, string>, body?: unknown) =>
+    handleRequest(
+      new Request("http://localhost/v1/company/business-settings", {
+        method,
+        headers: h,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      deps,
+    );
+  const week = Array.from({ length: 7 }, (_, d) =>
+    d === 0 || d === 6 ? { closed: true } : { closed: false, open: "08:00", close: "17:00" },
+  );
+  const input = {
+    hours: week,
+    tax: { label: "GST", defaultRateBp: 500, registration: "123", pricesIncludeTax: true },
+    formats: { currency: "CAD", dateFormat: "ymd", weekStartsOn: 1 },
+  };
+
+  it("lets the owner save them and everyone read them", async () => {
+    const put = await call("PUT", await as(AVERY, "aal2"), input);
+    expect(put.status).toBe(200);
+    const read = await call("GET", await as(BLAIR));
+    expect(read.status).toBe(200);
+    const body = (await read.json()) as { settings: BusinessSettings };
+    expect(body.settings.formats.currency).toBe("CAD");
+    expect(body.settings.hours?.[0]).toEqual({ closed: true });
+  });
+
+  it("refuses technicians and bad input", async () => {
+    expect((await call("PUT", await as(BLAIR), input)).status).toBe(403);
+    const bad = await call("PUT", await as(AVERY, "aal2"), {
+      ...input,
+      hours: [{ closed: false, open: "18:00", close: "09:00" }, ...week.slice(1)],
+    });
+    expect(bad.status).toBe(422);
+  });
+});
+
+describe("permission matrix", () => {
+  // Every company route that needs a permission, for every role: refused
+  // (403) exactly when the role's template lacks it. Bodies are left empty,
+  // so allowed calls stop at input checks and change nothing.
+  const ANY = "66666666-6666-4666-8666-666666666666";
+  const routes: [string, string, Permission | null][] = [
+    ["GET", "/v1/onboarding", "company.edit"],
+    ["PUT", "/v1/onboarding/services", "company.edit"],
+    ["PUT", "/v1/company/services", "company.edit"],
+    ["PUT", "/v1/company/settings", "company.edit"],
+    ["PUT", "/v1/company/business-settings", "company.edit"],
+    ["GET", "/v1/team", "team.view"],
+    ["POST", "/v1/invites", "team.invite"],
+    ["GET", `/v1/team/members/${ANY}`, "team.manage"],
+    ["GET", "/v1/roles", "team.view"],
+    ["PUT", `/v1/roles/${ANY}`, "roles.manage"],
+    ["GET", "/v1/imports", "data.import"],
+    ["POST", "/v1/imports", "data.import"],
+    ["GET", `/v1/imports/${ANY}`, "data.import"],
+    ["GET", "/v1/workspace", null],
+    ["GET", "/v1/company/business-settings", null],
+  ];
+
+  it.each(COMPANY_ROLES.map((r) => [r]))("matches the %s template", async (role) => {
+    const sub = crypto.randomUUID();
+    memberships[sub] = [{ companyId: NORTH, companyName: "North Air", role }];
+    const granted = resolvePermissions({ role, aal: "aal2" }).permissions;
+    const headers = {
+      authorization: `Bearer ${await token({ sub, aal: "aal2" })}`,
+      "x-company-id": NORTH,
+      "content-type": "application/json",
+    };
+    for (const [method, path, permission] of routes) {
+      const res = await handleRequest(
+        new Request(`http://localhost${path}`, {
+          method,
+          headers,
+          ...(method === "GET" ? {} : { body: "{}" }),
+        }),
+        deps,
+      );
+      const allowed = permission === null || granted.includes(permission);
+      expect([role, method, path, res.status === 403]).toEqual([role, method, path, !allowed]);
+    }
   });
 });
