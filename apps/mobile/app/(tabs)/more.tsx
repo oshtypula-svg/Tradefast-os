@@ -2,6 +2,7 @@ import { Card, ListRow, Text, useTheme } from "@tradefast/ui/native";
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AccountSection } from "../../src/auth/AccountSection";
 
 const later: { title: string; subtitle: string }[] = [
   { title: "Estimates", subtitle: "Phase 05" },
@@ -25,6 +26,7 @@ export default function More() {
         <Text variant="title" accessibilityRole="header">
           More
         </Text>
+        <AccountSection />
         <Card padded={false}>
           <ListRow
             title="Style guide"

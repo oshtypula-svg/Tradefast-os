@@ -14,8 +14,8 @@ import { useTheme } from "./theme";
 
 export interface TextFieldProps extends Omit<TextInputProps, "style" | "editable"> {
   label: string;
-  hint?: string;
-  error?: string;
+  hint?: string | undefined;
+  error?: string | undefined;
   disabled?: boolean;
 }
 

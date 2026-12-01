@@ -6,7 +6,7 @@ hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 4 of 9)
+- [ ] Phase 02: Authentication and company accounts (in progress, step 5 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -169,3 +169,30 @@ hosted infrastructure, paid services or real customer data exist.
   stays valid until it expires (up to 1 hour); its refresh token is revoked.
   Step 7 (devices) adds a server-side session check.
 - Next: step 5, mobile sign-up and sign-in.
+
+### 2026-12-01: Phase 02 step 5, mobile sign-up and sign-in
+
+- Scope: Expo screens for sign in with password, create account, enter an
+  emailed 6-digit code (sign-up confirmation and code sign-in), and forgot
+  password by code with a new password. Signed-out people only see the sign-in
+  screens (`Stack.Protected`). The session is kept in the device's secure
+  storage (Keychain / Keystore through expo-secure-store, split into chunks
+  under the 2 KB item limit) and in localStorage on web. Optional unlock with
+  Face ID, Touch ID or fingerprint, set in More > Account, which locks the app
+  when it returns from the background. More > Account also has sign out and
+  sign out on all devices. Mobile uses the same shared validation, error
+  messages and auth client as web. A shared form field type was tightened for
+  strict optional props.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `scripts/e2e/mobile-auth.cjs` (Playwright, Chromium, iPhone 13 viewport)
+    against the Expo web export and the local stack: 16 of 16 checks passed,
+    covering sign-up by code, More showing the person, sign out, staying
+    signed out after reload, wrong and right passwords, session surviving a
+    reload, password reset by code, a neutral answer for unknown emails, axe
+    with 0 violations on 3 screens, and no page errors.
+- Not tested: native iOS and Android builds on a device or simulator
+  (SecureStore, biometric prompt, app-lock on resume, keyboard behaviour).
+  These need a device build, planned for the security pass in step 9 or later
+  when a simulator is available.
+- Next: step 6, create and switch companies.
