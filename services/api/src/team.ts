@@ -2,6 +2,8 @@ import type {
   CompanyRole,
   CompanySeats,
   InvitePreview,
+  MemberAccess,
+  MembershipStatus,
   TeamInvite,
   TeamMember,
 } from "@tradefast/types";
@@ -29,6 +31,26 @@ export interface TeamStore {
   /** Anyone with the invite token; no sign-in needed. */
   previewInvite(inviteToken: string): Promise<InvitePreview | null>;
   acceptInvite(token: string, inviteToken: string): Promise<string>;
+  /** Null when there's no such person or the caller can't manage the team. */
+  memberAccess(token: string, membershipId: string): Promise<MemberAccess | null>;
+  changeMemberRole(
+    token: string,
+    membershipId: string,
+    role: CompanyRole,
+    customRoleId: string | null,
+  ): Promise<void>;
+  setMemberStatus(token: string, membershipId: string, status: MembershipStatus): Promise<void>;
+  setMemberScope(
+    token: string,
+    membershipId: string,
+    scope: "all" | "assigned" | null,
+  ): Promise<void>;
+  setMemberOverride(
+    token: string,
+    membershipId: string,
+    permission: string,
+    effect: "grant" | "deny" | null,
+  ): Promise<void>;
 }
 
 interface PostgrestError {
@@ -42,14 +64,20 @@ function mapError(status: number, body: PostgrestError): ApiError {
   if (message === "seat_limit" || body.code === "PT402") return new ApiError("seat_limit_reached");
   if (message === "already_member") return new ApiError("already_on_team");
   if (message === "already_invited") return new ApiError("already_invited");
+  if (message === "member_not_found") return new ApiError("member_not_found");
   if (message === "invite_not_found" || body.code === "P0002")
     return new ApiError("invite_not_found");
   if (message === "invite_closed") return new ApiError("invite_closed");
   if (message === "invite_wrong_account") return new ApiError("invite_wrong_account");
   if (status === 401) return new ApiError("invalid_token");
   if (body.code === "42501") return new ApiError("not_allowed");
-  if (body.code === "22023")
+  if (body.code === "22023") {
+    if (message.startsWith("Invite a removed"))
+      return new ApiError("invalid_input", { status: message });
+    if (message === "Unknown permission")
+      return new ApiError("invalid_input", { permission: "Unknown permission" });
     return new ApiError("invalid_input", { role: "That role can't be used here." });
+  }
   return new ApiError("upstream_unavailable");
 }
 
@@ -163,5 +191,33 @@ export function supabaseTeamStore(options: {
       rpc<InvitePreview | null>("invite_preview", null, { invite_token: inviteToken }),
     acceptInvite: (token, inviteToken) =>
       rpc<string>("accept_invite", token, { invite_token: inviteToken }),
+    memberAccess: (token, membershipId) =>
+      rpc<MemberAccess | null>("member_access", token, { target_membership: membershipId }),
+    changeMemberRole: async (token, membershipId, role, customRoleId) => {
+      await rpc<null>("change_member_role", token, {
+        target_membership: membershipId,
+        new_role: role,
+        new_custom_role: customRoleId,
+      });
+    },
+    setMemberStatus: async (token, membershipId, status) => {
+      await rpc<null>("set_member_status", token, {
+        target_membership: membershipId,
+        new_status: status,
+      });
+    },
+    setMemberScope: async (token, membershipId, scope) => {
+      await rpc<null>("set_member_scope", token, {
+        target_membership: membershipId,
+        new_scope: scope,
+      });
+    },
+    setMemberOverride: async (token, membershipId, permission, effect) => {
+      await rpc<null>("set_member_override", token, {
+        target_membership: membershipId,
+        target_permission: permission,
+        new_effect: effect,
+      });
+    },
   };
 }

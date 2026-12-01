@@ -126,4 +126,19 @@ describe("API client", () => {
     expect(url).toBe("http://api/v1/recovery-codes/use");
     expect(JSON.parse(init.body as string)).toEqual({ code: "abcde-fghjk" });
   });
+
+  it("changes a team member and one of their permissions", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ member: { membershipId: "m1" } }));
+    const { api } = client(fetchMock as unknown as typeof fetch);
+    expect(await api.updateMember(NORTH, "m1", { status: "suspended" })).toEqual({
+      membershipId: "m1",
+    });
+    await api.setMemberOverride(NORTH, "m1", "jobs.view", null);
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]?.[0]).toBe("http://api/v1/team/members/m1");
+    expect(calls[0]?.[1].method).toBe("PATCH");
+    expect(calls[1]?.[0]).toBe("http://api/v1/team/members/m1/overrides/jobs.view");
+    expect(calls[1]?.[1].method).toBe("PUT");
+    expect(JSON.parse(calls[1]?.[1].body as string)).toEqual({ effect: null });
+  });
 });

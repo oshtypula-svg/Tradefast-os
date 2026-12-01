@@ -1,7 +1,8 @@
 "use server";
 
 import { ApiClientError } from "@tradefast/api-client";
-import { fieldErrors, inviteInput, inviteToken } from "@tradefast/validation";
+import { isPermission } from "@tradefast/permissions";
+import { fieldErrors, inviteInput, inviteToken, memberUpdateInput } from "@tradefast/validation";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -21,7 +22,28 @@ const MESSAGES: Partial<Record<string, string>> = {
   already_invited: "That email already has an open invite. Send it again from the list below.",
   not_allowed: "You can't invite someone to that role.",
   invite_not_found: "That invite is gone. Refresh the page.",
+  member_not_found: "That person is no longer on the team. Refresh the page.",
 };
+
+const MEMBER_MESSAGES: Partial<Record<string, string>> = {
+  ...MESSAGES,
+  seat_limit_reached:
+    "Every seat on your plan is in use. Remove someone or cancel an invite first. Subcontractors don't use a seat.",
+  not_allowed: "You can't make that change. You can only give access you have yourself.",
+};
+
+function memberError(error: unknown, values: Record<string, string>): FormState {
+  if (error instanceof ApiClientError) {
+    if (error.code === "invalid_input") {
+      const fields = error.fields ?? {};
+      const first = Object.values(fields)[0];
+      return { fields, values, ...(first ? { error: first } : {}) };
+    }
+    const message = MEMBER_MESSAGES[error.code];
+    if (message) return { error: message, values };
+  }
+  throw error;
+}
 
 function teamError(error: unknown, values: Record<string, string>): FormState {
   if (error instanceof ApiClientError) {
@@ -110,4 +132,79 @@ export async function acceptInviteAction(_prev: FormState, form: FormData): Prom
 export async function forgetInviteAction(): Promise<void> {
   (await cookies()).delete(INVITE_COOKIE);
   redirect("/");
+}
+
+/** Changes a person's role and which records they see. */
+export async function updateMemberAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = text(form, "membershipId");
+  const values = { role: text(form, "role"), recordScope: text(form, "recordScope") };
+  const parsed = memberUpdateInput.safeParse({
+    role: values.role,
+    recordScope: values.recordScope === "" ? null : values.recordScope,
+  });
+  if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
+  try {
+    await (await serverApi()).updateMember(await currentCompanyId(), id, parsed.data);
+  } catch (error) {
+    return memberError(error, values);
+  }
+  revalidatePath("/team", "layout");
+  return { notice: "Saved.", values };
+}
+
+const STATUS_NOTICES: Record<string, string> = {
+  active: "They can sign in to this company again.",
+  suspended: "Suspended. They can't use this company until you reactivate them.",
+};
+
+/** Suspends, reactivates or removes a person. Removal goes back to the team list. */
+export async function setMemberStatusAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = text(form, "membershipId");
+  const parsed = memberUpdateInput.safeParse({ status: text(form, "status") });
+  if (!parsed.success || !parsed.data.status) return { error: "Choose what to do." };
+  const status = parsed.data.status;
+  if (status === "removed" && text(form, "confirm") !== "yes") {
+    return { error: "Confirm the removal first." };
+  }
+  try {
+    await (await serverApi()).updateMember(await currentCompanyId(), id, { status });
+  } catch (error) {
+    return memberError(error, {});
+  }
+  revalidatePath("/team", "layout");
+  if (status === "removed") redirect("/team?removed=1");
+  return { notice: STATUS_NOTICES[status] ?? "Saved." };
+}
+
+/**
+ * Saves per-person permissions. The form sends one field per permission
+ * ("role", "grant" or "deny") and the current value; only changes are sent.
+ */
+export async function saveOverridesAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = text(form, "membershipId");
+  const changes: [string, "grant" | "deny" | null][] = [];
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("p:") || typeof value !== "string") continue;
+    const permission = key.slice(2);
+    if (!isPermission(permission)) continue;
+    const was = text(form, `was:${permission}`);
+    if (value === was) continue;
+    if (value === "role") changes.push([permission, null]);
+    else if (value === "grant" || value === "deny") changes.push([permission, value]);
+  }
+  if (changes.length === 0) return { notice: "Nothing changed." };
+  const api = await serverApi();
+  const companyId = await currentCompanyId();
+  try {
+    for (const [permission, effect] of changes) {
+      await api.setMemberOverride(companyId, id, permission, effect);
+    }
+  } catch (error) {
+    revalidatePath("/team", "layout");
+    return memberError(error, {});
+  }
+  revalidatePath("/team", "layout");
+  return {
+    notice: changes.length === 1 ? "1 permission saved." : `${changes.length} permissions saved.`,
+  };
 }

@@ -188,6 +188,59 @@ const MOBILE = "http://localhost:8082";
   await p.goto(BASE + "/team");
   ok("the owner sees the installer on the team", await p.getByText("Ines Roa").isVisible());
 
+  // Managing on mobile: the owner makes Ines general manager on the web and
+  // invites Pat, who joins on the web. Ines then changes Pat on the phone.
+  await p.getByRole("link", { name: "Ines Roa" }).click();
+  await p.getByRole("heading", { name: "Ines Roa", level: 1 }).waitFor();
+  await p.getByLabel("Role", { exact: true }).selectOption("general_manager");
+  await p.getByRole("button", { name: "Save role" }).click();
+  await p.getByText("Saved.").waitFor();
+  ok("the owner makes Ines general manager", await p.getByText("· General manager").isVisible());
+  const pat = `pat-${run}@example.test`;
+  await p.goto(BASE + "/team");
+  await p.getByLabel("Email").fill(pat);
+  await p.getByLabel("Role").selectOption("technician");
+  await p.getByRole("button", { name: "Send invite" }).click();
+  await p.getByText(`Invite sent to ${pat}.`).waitFor();
+  const patLink = (await inviteLink(pat)).link;
+  const q = await (await b.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+  q.on("pageerror", (e) => errors.push(e.message));
+  await q.goto(patLink);
+  await q.getByRole("link", { name: "Create your account" }).click();
+  await q.waitForURL(/\/sign-up/);
+  await q.getByLabel("Your name").fill("Pat Lee");
+  await q.getByLabel("Password").fill("company test password 1");
+  await q.getByRole("button", { name: "Create account" }).click();
+  await q.waitForURL(/check-email/);
+  await q.getByLabel("6-digit code").fill(await mailCode(pat));
+  await q.getByRole("button", { name: "Sign in" }).click();
+  await q.getByRole("button", { name: `Join ${company}` }).click();
+  await q.waitForURL(BASE + "/");
+
+  await m.goto(`${MOBILE}/team`);
+  const patRow = m.getByText("Pat Lee").filter({ visible: true }).first();
+  await patRow.waitFor({ timeout: 15000 });
+  await patRow.click();
+  await m
+    .getByRole("button", { name: "Save role" })
+    .filter({ visible: true })
+    .waitFor({ timeout: 15000 });
+  ok("a general manager opens a person on the phone", true);
+  await axeM("mobile member");
+  await m.screenshot({ path: `${shots}/mobile-member.png` });
+  await m.getByRole("radio", { name: "Apprentice" }).filter({ visible: true }).click();
+  await m.getByRole("button", { name: "Save role" }).filter({ visible: true }).click();
+  await m.getByText("Role saved.").filter({ visible: true }).waitFor();
+  ok("and changes their role", true);
+  await m.getByRole("button", { name: "Suspend" }).filter({ visible: true }).click();
+  await m.getByText("Suspended.", { exact: true }).filter({ visible: true }).waitFor();
+  ok("and suspends them", true);
+  await m.getByRole("button", { name: "Reactivate" }).filter({ visible: true }).click();
+  await m.getByText("Reactivated.").filter({ visible: true }).waitFor();
+  ok("and reactivates them", true);
+  await p.goto(BASE + "/team");
+  ok("the web shows the new role", await p.getByText(`${pat} · Apprentice`).isVisible());
+
   ok("no page errors", errors.length === 0, errors.join(" | "));
   console.log(results.join("\n"));
   await b.close();

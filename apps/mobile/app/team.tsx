@@ -3,8 +3,8 @@ import { can, grantableRoles } from "@tradefast/permissions";
 import { COMPANY_ROLE_LABELS, type CompanyRole, type TeamOverview } from "@tradefast/types";
 import { Badge, Button, Card, EmptyState, ListRow, Text, TextField } from "@tradefast/ui/native";
 import { fieldErrors, inviteInput } from "@tradefast/validation";
-import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Share, View } from "react-native";
 import { AuthScreen, FormMessage } from "../src/auth/AuthScreen";
 import { useSession } from "../src/auth/session";
@@ -45,7 +45,8 @@ export default function Team() {
       })
       .catch(() => setLoadError(true));
   }, [companyId, access]);
-  useEffect(load, [load]);
+  // Loads on open, and again when coming back after changing someone.
+  useFocusEffect(load);
 
   if (access && !can(access, "team.view")) {
     return (
@@ -146,7 +147,22 @@ export default function Team() {
               key={m.membershipId}
               title={m.displayName || m.email}
               subtitle={`${m.customRoleName ?? COMPANY_ROLE_LABELS[m.role]} · ${m.email}`}
-              trailing={m.userId === session?.user.id ? <Badge tone="info">You</Badge> : undefined}
+              trailing={
+                m.userId === session?.user.id ? (
+                  <Badge tone="info">You</Badge>
+                ) : m.status === "suspended" ? (
+                  <Badge tone="warning">Suspended</Badge>
+                ) : undefined
+              }
+              {...(can(access, "team.manage") && m.userId !== session?.user.id
+                ? {
+                    onPress: () =>
+                      router.push({
+                        pathname: "/member/[id]",
+                        params: { id: m.membershipId, name: m.displayName || m.email },
+                      }),
+                  }
+                : {})}
             />
           ))}
         </Card>

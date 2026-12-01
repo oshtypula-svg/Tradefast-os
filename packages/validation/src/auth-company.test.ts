@@ -11,6 +11,9 @@ import {
   signInInput,
   signUpInput,
   utf8Length,
+  memberOverrideInput,
+  memberUpdateInput,
+  permissionKey,
 } from "./index";
 
 describe("sign-up", () => {
@@ -162,5 +165,29 @@ describe("new company setup", () => {
   it("rejects a three-letter country", () => {
     const bad = { name: "D", timeZone: "UTC", categories: ["commercial"], countryCode: "USA" };
     expect(createCompanyInput.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe("team member changes", () => {
+  it("needs something to change", () => {
+    expect(memberUpdateInput.safeParse({}).success).toBe(false);
+    expect(memberUpdateInput.parse({ recordScope: null })).toEqual({ recordScope: null });
+  });
+
+  it("needs the role with a custom role", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(memberUpdateInput.safeParse({ customRoleId: id }).success).toBe(false);
+    expect(memberUpdateInput.safeParse({ customRoleId: id, role: "technician" }).success).toBe(
+      true,
+    );
+  });
+
+  it("checks permission keys and effects", () => {
+    expect(permissionKey.safeParse("time.view_all").success).toBe(true);
+    expect(permissionKey.safeParse("ai_manager.manage").success).toBe(true);
+    expect(permissionKey.safeParse("Jobs.view").success).toBe(false);
+    expect(permissionKey.safeParse("jobs").success).toBe(false);
+    expect(memberOverrideInput.safeParse({ effect: "maybe" }).success).toBe(false);
+    expect(memberOverrideInput.parse({ effect: null })).toEqual({ effect: null });
   });
 });

@@ -569,3 +569,53 @@ a.tf-account__item {
   flex-wrap: wrap;
   gap: var(--tf-space-2);
 }
+
+.tf-team__name {
+  color: inherit;
+}
+
+.tf-team__confirm {
+  display: grid;
+  gap: var(--tf-space-2);
+  padding: var(--tf-space-3);
+  border: var(--tf-border-width) solid var(--tf-color-danger);
+  border-radius: var(--tf-radius-md);
+}
+
+.tf-team__confirm p {
+  margin: 0;
+}
+
+.tf-team__perms {
+  display: grid;
+  gap: var(--tf-space-4);
+  justify-items: start;
+}
+
+.tf-team__group {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tf-team__group legend {
+  padding: 0 0 var(--tf-space-2);
+  font-weight: 600;
+}
+
+.tf-team__perm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tf-space-2);
+  padding: var(--tf-space-2) 0;
+  border-bottom: var(--tf-border-width) solid var(--tf-color-border);
+}
+
+.tf-team__perm select {
+  width: auto;
+  min-width: 10rem;
+}

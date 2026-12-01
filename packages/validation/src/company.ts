@@ -82,3 +82,31 @@ export const inviteToken = z
   .string()
   .regex(/^[A-Za-z0-9_-]{43}$/, "This invite link isn't complete");
 export const inviteTokenInput = z.object({ token: inviteToken });
+
+/** A change to one person on the team. Send only what changes. */
+export const memberUpdateInput = z
+  .object({
+    role: companyRole.optional(),
+    customRoleId: z.uuid().nullish(),
+    status: z.enum(["active", "suspended", "removed"]).optional(),
+    /** null goes back to the role's scope. */
+    recordScope: z.enum(["all", "assigned"]).nullish(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: "Nothing to change",
+    path: ["form"],
+  })
+  .refine((v) => v.customRoleId === undefined || v.role !== undefined, {
+    message: "Choose the role the custom role is made from",
+    path: ["role"],
+  });
+export type MemberUpdateInput = z.infer<typeof memberUpdateInput>;
+
+/** A permission key such as "jobs.edit". The database checks it exists. */
+export const permissionKey = z
+  .string()
+  .max(64)
+  .regex(/^[a-z]+(?:_[a-z]+)*\.[a-z]+(?:_[a-z]+)*$/, "Unknown permission");
+
+/** Grant or deny one permission for one person; null goes back to the role. */
+export const memberOverrideInput = z.object({ effect: z.enum(["grant", "deny"]).nullable() });

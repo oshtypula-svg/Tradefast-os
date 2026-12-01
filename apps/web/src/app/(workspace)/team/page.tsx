@@ -2,6 +2,7 @@ import { can, grantableRoles } from "@tradefast/permissions";
 import { COMPANY_ROLE_LABELS } from "@tradefast/types";
 import { Badge, EmptyState, PageHeader, Panel } from "@tradefast/ui/web";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAccess, getWorkspace, serverApi } from "../../../lib/workspace";
 import { InviteForm } from "../../team/InviteForm";
@@ -9,7 +10,12 @@ import { InviteRow } from "../../team/InviteRow";
 
 export const metadata: Metadata = { title: "Team" };
 
-export default async function TeamPage() {
+export default async function TeamPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ removed?: string }>;
+}) {
+  const { removed } = await searchParams;
   const workspace = await getWorkspace();
   if (!workspace?.current) redirect("/");
   const access = await getAccess(workspace.current.companyId);
@@ -27,6 +33,7 @@ export default async function TeamPage() {
   const team = await (await serverApi()).team(workspace.current.companyId);
   const canInvite = can(access, "team.invite");
   const roles = grantableRoles(access);
+  const canManage = can(access, "team.manage");
   return (
     <div className="tf-company-page">
       <PageHeader
@@ -34,6 +41,11 @@ export default async function TeamPage() {
         description={`${team.seats.used} of ${team.seats.limit} seats used. Subcontractors don't use a seat.`}
       />
       <div className="tf-security">
+        {removed && (
+          <p className="tf-auth__message tf-auth__message--notice" role="status">
+            Removed from the team. Their records and history stay.
+          </p>
+        )}
         {canInvite && (
           <Panel title="Invite someone">
             <InviteForm roles={roles} />
@@ -44,7 +56,13 @@ export default async function TeamPage() {
             {team.members.map((m) => (
               <li key={m.membershipId} className="tf-security__row" data-testid="member-row">
                 <span>
-                  <strong>{m.displayName || m.email}</strong>
+                  {canManage && m.userId !== workspace.user.id ? (
+                    <Link href={`/team/${m.membershipId}`} className="tf-team__name">
+                      <strong>{m.displayName || m.email}</strong>
+                    </Link>
+                  ) : (
+                    <strong>{m.displayName || m.email}</strong>
+                  )}
                   <br />
                   <span className="tf-security__muted">
                     {m.displayName ? `${m.email} · ` : ""}
