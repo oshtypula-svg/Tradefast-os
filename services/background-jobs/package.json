@@ -1,0 +1,15 @@
+{
+  "name": "@tradefast/background-jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Queue consumers for PDFs, photos, reports and indexing.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

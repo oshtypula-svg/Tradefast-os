@@ -1,0 +1,15 @@
+{
+  "name": "@tradefast/permissions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Roles, permissions and entitlement checks shared by client and server.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

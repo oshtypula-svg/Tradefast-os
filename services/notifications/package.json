@@ -1,0 +1,15 @@
+{
+  "name": "@tradefast/notifications",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Email, SMS and push notifications with consent checks.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

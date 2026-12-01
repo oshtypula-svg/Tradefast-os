@@ -1,0 +1,5 @@
+# Local development only. No Cloudflare account, routes or bindings are
+# configured in Phase 00; deployment needs owner approval.
+name = "tradefast-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
