@@ -37,6 +37,8 @@ pnpm check          # format, lint, typecheck, test, build
 | Database tests | `pnpm db:test` | pgTAP tests in `supabase/tests/` |
 | Rollback check | `pnpm db:rollback-test` | Rolls back every migration, re-applies, re-tests. Wipes local data. |
 | API smoke test | `bash scripts/api-smoke.sh` | Needs the database and `wrangler dev` running and `SUPABASE_PUBLISHABLE_KEY` set |
+| Web sign-in browser test | `node scripts/e2e/web-auth.cjs <dir>` | Needs the database and the web app on port 3000 (`next start`) |
+| Mobile sign-in browser test | `node scripts/e2e/mobile-auth.cjs <dir>` | Needs the database and the Expo web export served on port 8082 |
 | Fresh database | `pnpm db:reset` | Re-runs all migrations. Wipes local data. |
 
 `pnpm db:start` prints local keys. Copy the ones you need into untracked

@@ -82,6 +82,8 @@ export interface AuthFlows {
   sendEmailCode(email: string): Promise<void>;
   verifyEmailCode(email: string, code: string): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
+  /** Signs in with the 6-digit code from a reset email (mobile), before updatePassword. */
+  verifyRecoveryCode(email: string, code: string): Promise<void>;
   /** Sets a new password for the signed-in person (also ends a reset). */
   updatePassword(password: string): Promise<void>;
   /** "local" signs out this device; "others" every other device; "global" all. */
@@ -122,6 +124,10 @@ export function createAuthFlows(
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: urls.resetPassword,
       });
+      fail(error);
+    },
+    async verifyRecoveryCode(email, code) {
+      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "recovery" });
       fail(error);
     },
     async updatePassword(password) {

@@ -1,0 +1,156 @@
+// Browser test of the mobile sign-in flows (Expo web export, phone viewport)
+// against the local stack. Needs: pnpm db:start, the mobile web export served
+// as a single-page app on http://localhost:8082, and Playwright with Chromium.
+// Run: node scripts/e2e/mobile-auth.cjs <screenshot-dir>
+// Reads emails from the local Mailpit inbox. Creates fictional accounts.
+// Native-only behaviour (SecureStore, biometrics) is not covered here.
+const { chromium, devices } = require("playwright");
+const MAIL = "http://127.0.0.1:54324";
+const BASE = "http://localhost:8082";
+const AXE = require.resolve("axe-core/axe.min.js", {
+  paths: [require("path").join(__dirname, "../../packages/ui")],
+});
+async function mailCode(to, subjectPart) {
+  for (let i = 0; i < 30; i++) {
+    const r = await (
+      await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent("to:" + to)}`)
+    ).json();
+    const m = (r.messages || []).find((m) => m.Subject.includes(subjectPart));
+    if (m) {
+      const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+      return /letter-spacing:4px">(\d{6})</.exec(full.HTML)[1];
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("no mail " + subjectPart);
+}
+const results = [];
+const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices["iPhone 13"] });
+  const p = await ctx.newPage();
+  globalThis.__p = p;
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  const axe = async (name) => {
+    await p.addScriptTag({ path: AXE });
+    const v = await p.evaluate(async () =>
+      (await axe.run(document, { resultTypes: ["violations"] })).violations.map(
+        (v) => `${v.id}(${v.nodes.length})`,
+      ),
+    );
+    ok(`axe: ${name}`, v.length === 0, v.join(","));
+  };
+  const field = (label) => p.getByLabel(label, { exact: true }).filter({ visible: true });
+  const email = `mobile-${Date.now()}@example.test`;
+  const pw = "mobile password 123";
+
+  await p.goto(BASE);
+  await p.getByText("Sign in", { exact: true }).first().waitFor();
+  ok("signed-out app opens on sign in", (await p.url()).includes("/sign-in"), p.url());
+  await p.screenshot({ path: `${process.argv[2]}/mobile-sign-in.png` });
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.getByText("Enter a valid email address").waitFor();
+  await axe("sign in with errors");
+
+  await p.getByRole("button", { name: "Create an account" }).click();
+  await p.getByText("Create your account").waitFor();
+  await p.waitForTimeout(600);
+  await field("Your name").fill("Riley Chen");
+  await field("Email").fill(email);
+  await field("Password").fill(pw);
+  await axe("sign up");
+  await p.getByRole("button", { name: "Create account" }).click();
+  await p.getByText("Check your email").waitFor();
+  ok("sign-up moves to the code step", true);
+  const signOut = async () => {
+    await p.waitForTimeout(800);
+    await p
+      .getByRole("tab", { name: /More/ })
+      .or(p.getByRole("link", { name: /More/ }))
+      .filter({ visible: true })
+      .first()
+      .click();
+    await p.getByText("Riley Chen").filter({ visible: true }).first().waitFor();
+    await p
+      .getByRole("button", { name: "Sign out", exact: true })
+      .filter({ visible: true })
+      .click();
+    await p
+      .getByRole("button", { name: "Email me a sign-in code instead" })
+      .filter({ visible: true })
+      .waitFor();
+  };
+  await field("6-digit code").fill(await mailCode(email, "Confirm"));
+  await p.getByRole("button", { name: "Confirm and sign in" }).click();
+  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  ok("code confirms the account and opens My Work", true);
+
+  await p
+    .getByRole("tab", { name: /More/ })
+    .or(p.getByRole("link", { name: /More/ }))
+    .first()
+    .click();
+  await p.getByText("Riley Chen").waitFor();
+  ok("More shows the signed-in person", true);
+  ok("no biometric toggle on web", !(await p.getByText("Unlock with Face ID").isVisible()));
+  await p.screenshot({ path: `${process.argv[2]}/mobile-more-account.png` });
+  await p.getByRole("button", { name: "Sign out", exact: true }).filter({ visible: true }).click();
+  await p.getByRole("button", { name: "Email me a sign-in code instead" }).waitFor();
+  ok("sign out returns to sign in", true);
+
+  await p.reload();
+  await p.getByRole("button", { name: "Email me a sign-in code instead" }).waitFor();
+  ok("signed out stays signed out after reload", true);
+
+  await field("Email").fill(email);
+  await field("Password").fill("wrong password 99");
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.getByText("don't match").waitFor();
+  ok("wrong password shows the friendly error", true);
+  await field("Password").fill(pw);
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  ok("right password signs in", true);
+  await p.reload();
+  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  ok("session survives a reload", true);
+
+  // Sign out, then reset with a code
+  await signOut();
+  await p.getByRole("button", { name: "Forgot your password?" }).click();
+  await p.getByText("Reset your password").waitFor();
+  await p.waitForTimeout(600);
+  await field("Email").fill(email);
+  await p.getByRole("button", { name: "Email me a code" }).click();
+  await field("6-digit code").waitFor();
+  await field("6-digit code").fill(await mailCode(email, "Reset"));
+  await field("New password").fill("mobile password 456");
+  await field("Confirm new password").fill("mobile password 456");
+  await axe("reset password");
+  await p.getByRole("button", { name: "Save new password" }).click();
+  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  ok("reset by code signs in with the new password", true);
+
+  // Code sign-in for an unknown email
+  await signOut();
+  await p.getByRole("button", { name: "Email me a sign-in code instead" }).click();
+  await p.getByText("Sign in with a code").waitFor();
+  await p.waitForTimeout(600);
+  await field("Email").fill(`ghost-${Date.now()}@example.test`);
+  await p.getByRole("button", { name: "Email me a code" }).click();
+  await p.getByText(/If .* has a TradeFast account/).waitFor();
+  ok("unknown email gets the neutral message", true);
+
+  ok("no page errors", errors.length === 0, errors.join(" | "));
+  console.log(results.join("\n"));
+  await b.close();
+})().catch(async (e) => {
+  try {
+    await globalThis.__p.screenshot({ path: process.argv[2] + "/mobile-fail.png" });
+  } catch {}
+  console.log(results.join("\n"));
+  console.error("ERROR", e.message.split("\n")[0]);
+  process.exit(1);
+});
