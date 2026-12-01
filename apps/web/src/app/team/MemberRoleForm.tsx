@@ -1,12 +1,12 @@
 "use client";
 
 import { RECORD_SCOPE_LABELS, type RecordScope } from "@tradefast/permissions";
-import { COMPANY_ROLE_LABELS, type CompanyRole } from "@tradefast/types";
 import { Button, Select } from "@tradefast/ui/web";
 import { useActionState } from "react";
 import type { FormState } from "../(auth)/actions";
 import { FormMessage } from "../(auth)/FormMessage";
 import { updateMemberAction } from "./actions";
+import type { RoleOption } from "./roleOptions";
 
 /** A person's role and which records they see. */
 export function MemberRoleForm({
@@ -17,13 +17,14 @@ export function MemberRoleForm({
   roles,
 }: {
   membershipId: string;
-  role: CompanyRole;
+  /** The person's role as a role option value. */
+  role: string;
   recordScope: RecordScope | null;
   roleRecordScope: RecordScope;
-  roles: CompanyRole[];
+  /** Roles the manager may give; the person's current one is added if missing. */
+  roles: RoleOption[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateMemberAction, {});
-  const options = roles.includes(role) ? roles : [role, ...roles];
   return (
     <form action={action} noValidate className="tf-team__invite">
       <FormMessage state={state} />
@@ -34,11 +35,7 @@ export function MemberRoleForm({
           label="Role"
           name="role"
           defaultValue={state.values?.["role"] ?? role}
-          options={options.map((r) => ({
-            value: r,
-            label: COMPANY_ROLE_LABELS[r],
-            disabled: !roles.includes(r),
-          }))}
+          options={roles}
           error={state.fields?.["role"]}
         />
         <Select

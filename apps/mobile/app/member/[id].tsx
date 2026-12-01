@@ -3,8 +3,10 @@ import {
   PERMISSION_DEFS,
   RECORD_SCOPE_LABELS,
   can,
+  grantableCustomRoles,
   grantableRoles,
   isPermission,
+  type CustomRoleSummary,
 } from "@tradefast/permissions";
 import { COMPANY_ROLE_LABELS, type CompanyRole, type MemberAccess } from "@tradefast/types";
 import { Badge, Button, Card, EmptyState, Text } from "@tradefast/ui/native";
@@ -13,7 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { AuthScreen, FormMessage } from "../../src/auth/AuthScreen";
 import { api, useCompany } from "../../src/company/CompanyContext";
-import { RolePicker } from "../../src/team/RolePicker";
+import { RolePicker, type RoleChoice } from "../../src/team/RolePicker";
 
 const MESSAGES: Partial<Record<string, string>> = {
   seat_limit_reached:
@@ -40,7 +42,8 @@ export default function Member() {
   const { current, access } = useCompany();
   const companyId = current?.companyId ?? "";
   const [member, setMember] = useState<MemberAccess | null>(null);
-  const [role, setRole] = useState<CompanyRole>("technician");
+  const [role, setRole] = useState<RoleChoice>({ role: "technician", customRoleId: null });
+  const [customRoles, setCustomRoles] = useState<CustomRoleSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,9 +56,13 @@ export default function Member() {
       .member(companyId, id)
       .then((m) => {
         setMember(m);
-        setRole(m.role);
+        setRole({ role: m.role, customRoleId: m.customRoleId });
       })
       .catch((e: unknown) => setError(message(e)));
+    api
+      .roles(companyId)
+      .then(setCustomRoles)
+      .catch(() => setCustomRoles([]));
   }, [companyId, id, access]);
   useEffect(load, [load]);
 
@@ -74,7 +81,9 @@ export default function Member() {
   }
 
   const change = async (
-    input: { role: CompanyRole } | { status: "active" | "suspended" | "removed" },
+    input:
+      | { role: CompanyRole; customRoleId: string | null }
+      | { status: "active" | "suspended" | "removed" },
     done: string,
   ) => {
     setBusy(true);
@@ -117,7 +126,12 @@ export default function Member() {
               <Text variant="heading" role="heading" aria-level={2}>
                 Change role
               </Text>
-              <RolePicker roles={roles} value={role} onChange={setRole} />
+              <RolePicker
+                roles={roles}
+                customRoles={grantableCustomRoles(access, customRoles)}
+                value={role}
+                onChange={setRole}
+              />
               <Text variant="caption" color="textMuted">
                 Records they see:{" "}
                 {RECORD_SCOPE_LABELS[member.recordScope ?? member.roleRecordScope]}
@@ -125,8 +139,8 @@ export default function Member() {
               <Button
                 fullWidth
                 loading={busy}
-                disabled={role === member.role}
-                onPress={() => void change({ role }, "Role saved.")}
+                disabled={role.role === member.role && role.customRoleId === member.customRoleId}
+                onPress={() => void change(role, "Role saved.")}
               >
                 Save role
               </Button>

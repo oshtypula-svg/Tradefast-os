@@ -110,3 +110,25 @@ export const permissionKey = z
 
 /** Grant or deny one permission for one person; null goes back to the role. */
 export const memberOverrideInput = z.object({ effect: z.enum(["grant", "deny"]).nullable() });
+
+const limitMinor = z
+  .number()
+  .int("Use whole cents")
+  .min(0, "Use 0 or more")
+  .max(100_000_000_00, "That's too large")
+  .nullable();
+
+/** A company's own role, made from a built-in role (never owner). */
+export const customRoleInput = z.object({
+  name: z.string().trim().min(1, "Give the role a name").max(60, "Use 60 characters or fewer"),
+  basedOn: companyRole.exclude(["owner"], { error: "Custom roles can't be made from owner" }),
+  permissions: z.array(permissionKey).max(200),
+  recordScope: z.enum(["all", "assigned"]),
+  limits: z.object({
+    spendMinor: limitMinor,
+    refundMinor: limitMinor,
+    /** Basis points: 1000 = 10%. */
+    discountBp: z.number().int().min(0).max(10_000, "Use 100% or less").nullable(),
+  }),
+});
+export type CustomRoleInput = z.infer<typeof customRoleInput>;

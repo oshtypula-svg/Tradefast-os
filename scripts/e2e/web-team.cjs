@@ -255,6 +255,55 @@ async function inviteLink(to, after = 0) {
   await t.goto(BASE + "/");
   await switcher(t).waitFor();
   ok("reactivating gives access back", !t.url().includes("/setup/"));
+  // A custom role: made from technician, given to Teo, then deleted.
+  const memberUrl = p.url();
+  await p.goto(BASE + "/team/roles");
+  await p.getByText("No custom roles yet").waitFor();
+  ok("a new company has no custom roles", true);
+  await p.getByRole("link", { name: "New role" }).click();
+  await p.getByLabel("Role name").fill("Lead tech");
+  await p.getByLabel("Made from").selectOption("technician");
+  ok(
+    "a new role starts with the built-in role's permissions",
+    (await p.getByLabel("See jobs").isChecked()) &&
+      !(await p.getByLabel("Void invoices").isChecked()),
+  );
+  await p.getByLabel("Send invoices to customers").check();
+  await p.getByLabel("Spending limit ($)").fill("12.345");
+  await p.getByRole("button", { name: "Make role" }).click();
+  await p.getByText("Enter an amount like 500 or 499.99").waitFor();
+  ok("a bad amount is refused with a message", true);
+  await p.getByLabel("Spending limit ($)").fill("500");
+  await p.getByRole("button", { name: "Make role" }).click();
+  await p.getByText("Saved Lead tech.").waitFor();
+  ok("the owner makes a role", (await p.getByTestId("role-row").count()) === 1);
+  await axe(p, "roles page");
+  await p.goto(memberUrl);
+  await p.getByLabel("Role", { exact: true }).selectOption({ label: "Lead tech (Technician)" });
+  await p.getByRole("button", { name: "Save role" }).click();
+  await p.getByText("Saved.").waitFor();
+  ok("the role can be given to someone", await p.getByText("· Lead tech").isVisible());
+  await p.goto(BASE + "/team/roles");
+  ok(
+    "the role list counts them",
+    await p.getByTestId("role-row").getByText("1 person").isVisible(),
+  );
+  await p.getByRole("link", { name: "Lead tech" }).click();
+  ok(
+    "the spending limit is kept",
+    (await p.getByLabel("Spending limit ($)").inputValue()) === "500",
+  );
+  ok("a role in use stays with its built-in role", await p.getByLabel("Made from").isDisabled());
+  await p.screenshot({ path: `${shots}/web-role.png`, fullPage: true });
+  await p.getByRole("button", { name: "Delete role" }).click();
+  await p.getByRole("button", { name: "Delete Lead tech" }).click();
+  await p.getByText("Role deleted.").waitFor();
+  await p.goto(memberUrl);
+  ok(
+    "deleting a role leaves its people on the built-in role",
+    await p.getByText("· Technician").isVisible(),
+  );
+
   await p.getByRole("button", { name: "Remove from team" }).click();
   await p.getByRole("button", { name: "Remove Teo Marsh" }).click();
   await p.waitForURL(/\/team\?removed=1/);

@@ -11,7 +11,16 @@ import { InviteLink } from "./InviteLink";
 const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
 /** One open invite, with send again and cancel. */
-export function InviteRow({ invite, canInvite }: { invite: TeamInvite; canInvite: boolean }) {
+export function InviteRow({
+  invite,
+  canInvite,
+  roleName,
+}: {
+  invite: TeamInvite;
+  canInvite: boolean;
+  /** The custom role's name, when the invite has one. */
+  roleName?: string | undefined;
+}) {
   const [state, resend, pending] = useActionState<FormState, FormData>(resendInviteAction, {});
   const expired = new Date(invite.expiresAt).getTime() <= Date.now();
   return (
@@ -20,7 +29,7 @@ export function InviteRow({ invite, canInvite }: { invite: TeamInvite; canInvite
         <strong>{invite.email}</strong>
         <br />
         <span className="tf-security__muted">
-          {COMPANY_ROLE_LABELS[invite.role]} ·{" "}
+          {roleName ?? COMPANY_ROLE_LABELS[invite.role]} ·{" "}
           {expired ? "Expired" : `Expires ${day.format(new Date(invite.expiresAt))}`}
         </span>
         <FormMessage state={state} />

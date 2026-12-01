@@ -11,6 +11,7 @@ import {
   signInInput,
   signUpInput,
   utf8Length,
+  customRoleInput,
   memberOverrideInput,
   memberUpdateInput,
   permissionKey,
@@ -189,5 +190,22 @@ describe("team member changes", () => {
     expect(permissionKey.safeParse("jobs").success).toBe(false);
     expect(memberOverrideInput.safeParse({ effect: "maybe" }).success).toBe(false);
     expect(memberOverrideInput.parse({ effect: null })).toEqual({ effect: null });
+  });
+});
+
+describe("custom roles", () => {
+  const role = {
+    name: " Lead tech ",
+    basedOn: "technician",
+    permissions: ["jobs.view"],
+    recordScope: "all",
+    limits: { spendMinor: null, refundMinor: 0, discountBp: 500 },
+  };
+  it("trims the name and takes limits", () => {
+    expect(customRoleInput.parse(role).name).toBe("Lead tech");
+  });
+  it("can't be made from owner or have a blank name", () => {
+    expect(customRoleInput.safeParse({ ...role, basedOn: "owner" }).success).toBe(false);
+    expect(customRoleInput.safeParse({ ...role, name: "  " }).success).toBe(false);
   });
 });

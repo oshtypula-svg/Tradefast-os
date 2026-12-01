@@ -7,6 +7,8 @@ import type {
   TeamInvite,
   TeamMember,
 } from "@tradefast/types";
+import type { CustomRoleSummary } from "@tradefast/permissions";
+import type { CustomRoleInput } from "@tradefast/validation";
 import { ApiError } from "./http";
 
 /**
@@ -51,6 +53,17 @@ export interface TeamStore {
     permission: string,
     effect: "grant" | "deny" | null,
   ): Promise<void>;
+  /** The company's custom roles; empty for people who can't see the team. */
+  roles(token: string, companyId: string): Promise<CustomRoleSummary[]>;
+  /** Makes (roleId null) or changes a custom role. Returns its id. */
+  saveRole(
+    token: string,
+    companyId: string,
+    roleId: string | null,
+    input: CustomRoleInput,
+    requestKey: string | null,
+  ): Promise<string>;
+  deleteRole(token: string, companyId: string, roleId: string): Promise<void>;
 }
 
 interface PostgrestError {
@@ -65,6 +78,12 @@ function mapError(status: number, body: PostgrestError): ApiError {
   if (message === "already_member") return new ApiError("already_on_team");
   if (message === "already_invited") return new ApiError("already_invited");
   if (message === "member_not_found") return new ApiError("member_not_found");
+  if (message === "role_not_found") return new ApiError("role_not_found");
+  if (message === "role_name_taken") return new ApiError("role_name_taken");
+  if (body.code === "23514")
+    return new ApiError("invalid_input", {
+      basedOn: "People have this role, so it can't move to another built-in role.",
+    });
   if (message === "invite_not_found" || body.code === "P0002")
     return new ApiError("invite_not_found");
   if (message === "invite_closed") return new ApiError("invite_closed");
@@ -76,6 +95,8 @@ function mapError(status: number, body: PostgrestError): ApiError {
       return new ApiError("invalid_input", { status: message });
     if (message === "Unknown permission")
       return new ApiError("invalid_input", { permission: "Unknown permission" });
+    if (message.startsWith("Custom roles can't"))
+      return new ApiError("invalid_input", { basedOn: message });
     return new ApiError("invalid_input", { role: "That role can't be used here." });
   }
   return new ApiError("upstream_unavailable");
@@ -217,6 +238,27 @@ export function supabaseTeamStore(options: {
         target_membership: membershipId,
         target_permission: permission,
         new_effect: effect,
+      });
+    },
+    roles: (token, companyId) =>
+      rpc<CustomRoleSummary[]>("company_roles", token, { target_company: companyId }),
+    saveRole: (token, companyId, roleId, input, requestKey) =>
+      rpc<string>("save_custom_role", token, {
+        target_company: companyId,
+        target_role: roleId,
+        role_name: input.name,
+        base: input.basedOn,
+        role_permissions: input.permissions,
+        scope: input.recordScope,
+        spend_limit: input.limits.spendMinor,
+        refund_limit: input.limits.refundMinor,
+        discount_limit: input.limits.discountBp,
+        request_key: requestKey,
+      }),
+    deleteRole: async (token, companyId, roleId) => {
+      await rpc<null>("delete_custom_role", token, {
+        target_company: companyId,
+        target_role: roleId,
       });
     },
   };

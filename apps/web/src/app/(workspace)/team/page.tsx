@@ -1,4 +1,4 @@
-import { can, grantableRoles } from "@tradefast/permissions";
+import { can, grantableCustomRoles, grantableRoles } from "@tradefast/permissions";
 import { COMPANY_ROLE_LABELS } from "@tradefast/types";
 import { Badge, EmptyState, PageHeader, Panel } from "@tradefast/ui/web";
 import type { Metadata } from "next";
@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { getAccess, getWorkspace, serverApi } from "../../../lib/workspace";
 import { InviteForm } from "../../team/InviteForm";
 import { InviteRow } from "../../team/InviteRow";
+import { roleOptions } from "../../team/roleOptions";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -30,15 +31,24 @@ export default async function TeamPage({
       </div>
     );
   }
-  const team = await (await serverApi()).team(workspace.current.companyId);
+  const api = await serverApi();
+  const [team, customRoles] = await Promise.all([
+    api.team(workspace.current.companyId),
+    api.roles(workspace.current.companyId),
+  ]);
   const canInvite = can(access, "team.invite");
-  const roles = grantableRoles(access);
+  const roles = roleOptions(grantableRoles(access), grantableCustomRoles(access, customRoles));
   const canManage = can(access, "team.manage");
   return (
     <div className="tf-company-page">
       <PageHeader
         title="Team"
         description={`${team.seats.used} of ${team.seats.limit} seats used. Subcontractors don't use a seat.`}
+        actions={
+          <Link href="/team/roles" className="tf-btn tf-btn--secondary">
+            Roles
+          </Link>
+        }
       />
       <div className="tf-security">
         {removed && (
@@ -82,7 +92,12 @@ export default async function TeamPage({
           <Panel title={`Open invites (${team.invites.length})`}>
             <ul className="tf-security__list">
               {team.invites.map((i) => (
-                <InviteRow key={i.id} invite={i} canInvite={canInvite} />
+                <InviteRow
+                  key={i.id}
+                  invite={i}
+                  canInvite={canInvite}
+                  roleName={customRoles.find((c) => c.id === i.customRoleId)?.name}
+                />
               ))}
             </ul>
           </Panel>

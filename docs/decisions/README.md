@@ -20,3 +20,4 @@ accepted; a later record supersedes it instead.
 | [0013](0013-permissions-model.md) | Permissions: catalog, role templates, custom roles and overrides | Accepted | 2026-12-01 |
 | [0014](0014-team-invites-and-seats.md) | Team invitations, seats and invite email | Accepted | 2026-12-01 |
 | [0015](0015-team-management.md) | Managing the team: roles, status and per-person permissions | Accepted | 2026-12-01 |
+| [0016](0016-custom-roles.md) | Custom roles | Accepted | 2026-12-01 |

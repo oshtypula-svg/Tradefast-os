@@ -10,7 +10,7 @@ or real customer data exist.
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
 - [ ] Phase 02: Authentication and company accounts (built, steps 1–9 in PRs #10–#18, awaiting merge)
-- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–4 built)
+- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–5 built)
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
 - [ ] Phase 06: Scheduling dispatch
@@ -423,3 +423,24 @@ or real customer data exist.
   scope on the mobile app (shown read-only there for now).
 - Not tested: native iOS and Android builds.
 - Next: step 5, custom roles.
+
+### 2026-12-01: Phase 03 step 5, custom roles
+
+- Scope: owners make, change and delete company roles from a built-in role,
+  with their own permissions, record scope and money limits; managers give
+  them when inviting or changing someone on web and mobile. Changes apply
+  at once; deleting moves people back to the built-in role. Typed amounts
+  are read with integer arithmetic. Decision 0016.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 187 of 187 (22 new in custom_roles.test.sql).
+  - API unit tests: 70 of 70 (6 new). Validation tests: 26 (new money
+    parsing and role input checks).
+  - `pnpm db:rollback-test` and `supabase db lint`: passed.
+  - `pnpm e2e`: 279 of 279, including 10 new web checks (make a role, bad
+    amount refused, give it, count, edit, delete and fall back) and a mobile
+    check where a general manager gives a company role from the phone.
+- Not built yet (kept in scope): making and editing custom roles on the
+  mobile app (they can be given there).
+- Not tested: native iOS and Android builds.
+- Next: step 6, onboarding.
