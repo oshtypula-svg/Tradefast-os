@@ -226,4 +226,3 @@ hosted infrastructure, paid services or real customer data exist.
   company profile is on web only for now; mobile shows the company and
   switches between companies.
 - Next: step 7, two-step sign-in (MFA) and the device and session list.
-
