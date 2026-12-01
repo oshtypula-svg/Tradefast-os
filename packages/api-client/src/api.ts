@@ -2,11 +2,14 @@ import type {
   ApiErrorCode,
   CurrentCompany,
   Me,
+  InvitePreview,
   NewRecoveryCodes,
   RecoveryCodesStatus,
+  SentInvite,
   SessionInfo,
+  TeamOverview,
 } from "@tradefast/types";
-import type { CompanyProfileInput, CreateCompanyInput } from "@tradefast/validation";
+import type { CompanyProfileInput, CreateCompanyInput, InviteInput } from "@tradefast/validation";
 import type { EffectivePermissions } from "@tradefast/permissions";
 import { API_ERROR_CODES } from "@tradefast/types";
 
@@ -62,6 +65,17 @@ export interface ApiClient {
    * apps are removed, so refresh the session and set up a new one.
    */
   useRecoveryCode(code: string): Promise<void>;
+  /** Members, open invites and seats. Needs team.view. */
+  team(companyId: string): Promise<TeamOverview>;
+  /** Invites someone. Pass the same requestKey when retrying. */
+  invite(companyId: string, input: InviteInput, requestKey: string): Promise<SentInvite>;
+  /** Sends a new link; the old one stops working. */
+  resendInvite(companyId: string, inviteId: string): Promise<SentInvite>;
+  cancelInvite(companyId: string, inviteId: string): Promise<void>;
+  /** What an invite link is for. Works signed out. */
+  previewInvite(token: string): Promise<InvitePreview>;
+  /** Joins the company. Returns its id. */
+  acceptInvite(token: string): Promise<string>;
 }
 
 interface RequestOptions {
@@ -69,6 +83,8 @@ interface RequestOptions {
   companyId?: string;
   body?: unknown;
   idempotencyKey?: string;
+  /** Send without a token when signed out, instead of failing. */
+  optionalAuth?: boolean;
 }
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
@@ -77,14 +93,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
   async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const token = await options.getAccessToken();
-    if (!token) {
+    if (!token && !opts.optionalAuth) {
       options.onUnauthorized?.();
       throw new ApiClientError("unauthenticated", 401);
     }
-    const headers: Record<string, string> = {
-      authorization: `Bearer ${token}`,
-      accept: "application/json",
-    };
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (token) headers["authorization"] = `Bearer ${token}`;
     if (opts.companyId) headers["x-company-id"] = opts.companyId;
     if (opts.idempotencyKey) headers["idempotency-key"] = opts.idempotencyKey;
     if (opts.body !== undefined) headers["content-type"] = "application/json";
@@ -136,5 +150,36 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       (await request<NewRecoveryCodes>("/v1/recovery-codes", { method: "POST" })).codes,
     useRecoveryCode: (code) =>
       request<void>("/v1/recovery-codes/use", { method: "POST", body: { code } }),
+    team: (companyId) => request<TeamOverview>("/v1/team", { companyId }),
+    invite: (companyId, input, requestKey) =>
+      request<SentInvite>("/v1/invites", {
+        method: "POST",
+        companyId,
+        body: input,
+        idempotencyKey: requestKey,
+      }),
+    resendInvite: (companyId, inviteId) =>
+      request<SentInvite>(`/v1/invites/${encodeURIComponent(inviteId)}/resend`, {
+        method: "POST",
+        companyId,
+        body: {},
+      }),
+    cancelInvite: (companyId, inviteId) =>
+      request<void>(`/v1/invites/${encodeURIComponent(inviteId)}`, { method: "DELETE", companyId }),
+    previewInvite: async (token) =>
+      (
+        await request<{ invite: InvitePreview }>("/v1/invites/preview", {
+          method: "POST",
+          body: { token },
+          optionalAuth: true,
+        })
+      ).invite,
+    acceptInvite: async (token) =>
+      (
+        await request<{ companyId: string }>("/v1/invites/accept", {
+          method: "POST",
+          body: { token },
+        })
+      ).companyId,
   };
 }

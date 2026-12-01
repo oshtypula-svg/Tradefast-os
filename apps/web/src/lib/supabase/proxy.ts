@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isPublicPath, supabaseEnv } from "../env";
+import { INVITE_COOKIE, isOpenPath, isPublicPath, supabaseEnv } from "../env";
 
 /**
  * Runs before every page: refreshes the session cookies when the access token
@@ -33,6 +33,20 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const signedIn = Boolean(data?.claims?.sub);
   const { pathname, search } = request.nextUrl;
 
+  // Remember an invite link, to come back to it after signing up.
+  if (isOpenPath(pathname)) {
+    const token = pathname.slice("/invite/".length);
+    if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      response.cookies.set(INVITE_COOKIE, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
+    return response;
+  }
   if (!signedIn && !isPublicPath(pathname)) {
     const target = request.nextUrl.clone();
     target.pathname = "/sign-in";

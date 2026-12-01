@@ -6,7 +6,9 @@ import { allSections, phaseNames } from "../../../nav";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return allSections.filter((s) => s.href !== "/").map((s) => ({ section: s.href.slice(1) }));
+  return allSections
+    .filter((s) => s.href !== "/" && !s.ready)
+    .map((s) => ({ section: s.href.slice(1) }));
 }
 
 type Props = { params: Promise<{ section: string }> };

@@ -20,6 +20,14 @@ const STATUS: Record<ErrorCode, number> = {
   invalid_input: 422,
   idempotency_key_required: 400,
   rate_limited: 429,
+  // 409: the request clashes with the team as it is now.
+  seat_limit_reached: 409,
+  already_on_team: 409,
+  already_invited: 409,
+  invite_not_found: 404,
+  // 410: the link was used, cancelled or expired.
+  invite_closed: 410,
+  invite_wrong_account: 403,
   upstream_unavailable: 503,
   internal_error: 500,
 };

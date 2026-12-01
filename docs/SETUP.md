@@ -39,6 +39,7 @@ pnpm check          # format, lint, typecheck, test, build
 | API smoke test | `bash scripts/api-smoke.sh` | Needs the database and `wrangler dev` running and `SUPABASE_PUBLISHABLE_KEY` set. Confirms accounts with codes from Mailpit. |
 | Web sign-in browser test | `node scripts/e2e/web-auth.cjs <dir>` | Needs the database and the web app on port 3000 (`next start`) |
 | Web company browser test | `node scripts/e2e/web-companies.cjs <dir>` | Needs the database, the API (`wrangler dev`) and the web app on port 3000 |
+| Team invite browser tests | `node scripts/e2e/web-team.cjs <dir>` and `node scripts/e2e/mobile-team.cjs <dir>` | Need the database, the API with `MAIL_API_URL` set to Mailpit (see `.dev.vars.example`), the web app on port 3000 and, for mobile, the export on port 8082 |
 | Web security browser test | `node scripts/e2e/web-security.cjs <dir>` | Needs the database, the API and the web app on port 3000. Reads app codes with `scripts/e2e/totp.cjs`. |
 | Other sign-in browser test | `node scripts/e2e/web-other-sign-in.cjs <dir> off` (or `on`) | `off`: the normal web app. `on`: web app started with `AUTH_EXTRA_METHODS=apple,google,passkey` and the mobile export built with `EXPO_PUBLIC_AUTH_EXTRA_METHODS=google,passkey`. Uses Chromium's virtual passkey device. |
 | Mobile sign-in browser test | `node scripts/e2e/mobile-auth.cjs <dir>` | Needs the database, the API and the Expo web export served on port 8082 |
@@ -51,6 +52,12 @@ pnpm check          # format, lint, typecheck, test, build
 `pnpm db:start` prints local keys. Copy the ones you need into untracked
 `.env.local` files (see each app's `.env.example`) or `services/api/.dev.vars`
 (see `.dev.vars.example`). Never commit real values.
+
+Invite emails: locally the API hands them to Mailpit's send API
+(`MAIL_API_URL`), so they appear at http://127.0.0.1:54324 and nothing leaves
+the machine. Without `MAIL_API_URL`, invites still work: the team screen
+shows the link to share. A real email provider for hosted use needs owner
+approval (decision 0014).
 
 ## Turning on Apple, Google and passkeys
 

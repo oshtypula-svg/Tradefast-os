@@ -36,7 +36,7 @@ function apiError(error: unknown, values: Record<string, string>): FormState {
     if (error.code === "invalid_input") return { fields: error.fields, values };
     if (error.code === "not_allowed") {
       return {
-        error: "Only the owner or general manager can change the company profile.",
+        error: "You don't have permission to change the company profile.",
         values,
       };
     }

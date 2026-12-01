@@ -9,6 +9,7 @@ import {
   ROLE_TEMPLATES,
   can,
   exceedsLimit,
+  grantableRoles,
   isPermission,
   resolvePermissions,
   type Permission,
@@ -164,5 +165,19 @@ describe("resolvePermissions", () => {
     expect(exceedsLimit(null, 1_000_000)).toBe(false);
     expect(exceedsLimit(0, 1)).toBe(true);
     expect(exceedsLimit(5000, 5000)).toBe(false);
+  });
+});
+
+describe("grantableRoles", () => {
+  it("owners give any role; office managers only roles within their own permissions", () => {
+    expect(grantableRoles(resolvePermissions({ role: "owner", aal: "aal2" }))).toContain("owner");
+    const om = grantableRoles(resolvePermissions({ role: "office_manager" }));
+    expect(om).toContain("technician");
+    expect(om).toContain("subcontractor");
+    expect(om).not.toContain("general_manager");
+    expect(om).not.toContain("accountant");
+    expect(om).not.toContain("owner");
+    expect(grantableRoles(resolvePermissions({ role: "general_manager" }))).not.toContain("owner");
+    expect(grantableRoles(null)).toEqual([]);
   });
 });

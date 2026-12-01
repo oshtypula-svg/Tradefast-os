@@ -183,6 +183,32 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
     await p.getByText("Riley Air").filter({ visible: true }).first().isVisible(),
   );
 
+  // The owner's team screen: invite someone.
+  await p.getByRole("button", { name: /^Team/ }).filter({ visible: true }).click();
+  await p
+    .getByText(/1 of 5 seats used/)
+    .filter({ visible: true })
+    .first()
+    .waitFor({ timeout: 15000 });
+  ok("owners see the team and seats", true);
+  await p.waitForTimeout(400);
+  await field("Email").fill(`helper-${Date.now()}@example.test`);
+  await p.getByRole("radio", { name: "Dispatcher" }).filter({ visible: true }).click();
+  await p.getByRole("button", { name: "Send invite" }).filter({ visible: true }).click();
+  await p
+    .getByText(/Invite sent to helper-/)
+    .filter({ visible: true })
+    .first()
+    .waitFor({ timeout: 15000 });
+  ok(
+    "owners invite from the app",
+    await p.getByText("Open invites (1)").filter({ visible: true }).first().isVisible(),
+  );
+  await axe("team");
+  await p.screenshot({ path: `${process.argv[2]}/mobile-team.png` });
+  await p.getByRole("button", { name: "Back" }).filter({ visible: true }).click();
+  await p.getByText("Riley Chen").filter({ visible: true }).first().waitFor();
+
   // Add a second company, then switch back
   await p.getByRole("button", { name: "Add a company" }).click();
   await p.getByText("Add a company").filter({ visible: true }).first().waitFor();

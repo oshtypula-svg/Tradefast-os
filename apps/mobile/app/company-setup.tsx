@@ -3,15 +3,25 @@ import { HVAC_CATEGORIES, HVAC_CATEGORY_LABELS, type HvacCategory } from "@trade
 import { Button, Checkbox, Text, TextField } from "@tradefast/ui/native";
 import { createCompanyInput, fieldErrors } from "@tradefast/validation";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { AuthScreen, FormMessage } from "../src/auth/AuthScreen";
+import { deviceSettings } from "../src/auth/storage";
 import { api, newRequestKey, useCompany } from "../src/company/CompanyContext";
+import { INVITE_SETTING } from "../src/team/invite";
 
 /** New company setup: the first one after sign-up, or another one later. */
 export default function CompanySetup() {
   const { memberships, refresh } = useCompany();
   const first = memberships.length === 0;
+
+  // Someone who signed up from an invite link goes back to it to join.
+  useEffect(() => {
+    if (!first) return;
+    void Promise.resolve(deviceSettings.get(INVITE_SETTING)).then((token) => {
+      if (token) router.replace(`/invite/${token}`);
+    });
+  }, [first]);
   const [name, setName] = useState("");
   const [categories, setCategories] = useState<HvacCategory[]>([]);
   const [timeZone, setTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);

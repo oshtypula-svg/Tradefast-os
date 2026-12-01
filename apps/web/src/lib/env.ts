@@ -43,6 +43,20 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 /**
+ * Pages anyone can open that also work signed in, so they are fine to return
+ * to after signing in: invite links.
+ */
+export function isOpenPath(pathname: string): boolean {
+  return pathname.startsWith("/invite/");
+}
+
+/**
+ * Remembers an invite link opened on this browser, so a person who signs up
+ * from it comes back to it after confirming their email.
+ */
+export const INVITE_COOKIE = "tf_invite";
+
+/**
  * Where to go after signing in. Only same-site paths are allowed, so a link
  * like /sign-in?next=https://evil.example cannot send people elsewhere.
  */

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { INVITE_COOKIE } from "../../../../lib/env";
 import { getWorkspace } from "../../../../lib/workspace";
 import { createCompanyAction } from "../../../company/actions";
 import { CompanyForm } from "../../../company/CompanyForm";
@@ -11,6 +13,9 @@ export default async function SetupCompanyPage() {
   const workspace = await getWorkspace();
   if (!workspace) redirect("/auth/signed-out");
   const first = workspace.memberships.length === 0;
+  // Someone who signed up from an invite link joins that company instead.
+  const invite = (await cookies()).get(INVITE_COOKIE)?.value;
+  if (first && invite) redirect(`/invite/${invite}`);
   return (
     <>
       <h1>{first ? "Set up your company" : "Add a company"}</h1>

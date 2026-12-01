@@ -7,7 +7,7 @@ import { useActionState } from "react";
 import { signUpAction, type FormState } from "../actions";
 import { FormMessage } from "../FormMessage";
 
-export function SignUpForm() {
+export function SignUpForm({ initialEmail = "" }: { initialEmail?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signUpAction, {});
   return (
     <form action={action} noValidate>
@@ -26,7 +26,7 @@ export function SignUpForm() {
         type="email"
         autoComplete="email"
         required
-        defaultValue={state.values?.["email"] ?? ""}
+        defaultValue={state.values?.["email"] ?? initialEmail}
         error={state.fields?.["email"]}
       />
       <TextField

@@ -10,7 +10,7 @@ or real customer data exist.
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
 - [ ] Phase 02: Authentication and company accounts (built, steps 1–9 in PRs #10–#18, awaiting merge)
-- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–2 built)
+- [ ] Phase 03: Permissions onboarding workspaces (in progress, steps 1–3 built)
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
 - [ ] Phase 06: Scheduling dispatch
@@ -378,3 +378,25 @@ or real customer data exist.
 - Not tested: a non-owner in the browser (no way to add one until
   invitations in step 3, which adds those browser tests).
 - Next: step 3, team invitations.
+
+### 2026-12-01: Phase 03 step 3, team invitations
+
+- Scope: invites by email with a role (single use, 7 days, token stored only
+  as a hash, only for the invited email), send again (new link) and cancel;
+  a 5-seat trial plan per company with free subcontractors; the Team page on
+  web and a Team screen on mobile (people, open invites, seats, invite form
+  limited to roles the person may give); `/invite/<token>` on web and mobile
+  for signed-out and signed-in people, coming back to the invite after
+  sign-up. Invite email goes to Mailpit locally. Decision 0014.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 137 of 137 (30 new in team_invites.test.sql).
+  - API unit tests: 57 of 57 (10 new). Permissions package: 13 of 13.
+  - `pnpm db:rollback-test` and `supabase db lint`: passed.
+  - `pnpm e2e`: 250 of 250, including the new web team test (27: invite,
+    email link, sign up from the link, join, a technician's read-only
+    company profile and hidden team list, send again, cancel, wrong account)
+    and mobile team test (8), and 3 new mobile checks for an owner inviting.
+- Not tested: a real email provider (none chosen), native iOS and Android
+  builds, the system share sheet on a phone.
+- Next: step 4, team management.

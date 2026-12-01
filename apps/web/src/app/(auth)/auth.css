@@ -94,3 +94,9 @@
   flex: 1;
   border-top: 1px solid var(--tf-color-border);
 }
+
+/* Links styled as primary buttons keep the button's text colour. */
+.tf-auth a.tf-btn--primary {
+  color: var(--tf-color-on-primary);
+  text-decoration: none;
+}

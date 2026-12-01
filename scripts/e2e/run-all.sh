@@ -36,6 +36,8 @@ run "API smoke" bash scripts/api-smoke.sh
 run "web headers" node scripts/e2e/web-headers.cjs
 run "web sign-in" node scripts/e2e/web-auth.cjs "$shots"
 run "web companies" node scripts/e2e/web-companies.cjs "$shots"
+run "web team" node scripts/e2e/web-team.cjs "$shots"
+run "mobile team" node scripts/e2e/mobile-team.cjs "$shots"
 run "web security" node scripts/e2e/web-security.cjs "$shots"
 run "web other sign-in (off)" node scripts/e2e/web-other-sign-in.cjs "$shots" off
 run "mobile sign-in" node scripts/e2e/mobile-auth.cjs "$shots"
