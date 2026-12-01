@@ -1,8 +1,11 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    // Native components are tested through react-native-web in jsdom.
+    alias: { "react-native": "react-native-web" },
+  },
   test: {
-    // Web components render in jsdom; token tests are plain Node and work there too.
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
   },
