@@ -19,6 +19,7 @@ function Wordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span
       className={compact ? "tf-wordmark tf-wordmark--compact" : "tf-wordmark"}
+      role="img"
       aria-label="TradeFast"
     >
       <span aria-hidden>{compact ? "t" : "tradefast"}</span>
