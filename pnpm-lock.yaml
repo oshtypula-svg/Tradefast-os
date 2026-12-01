@@ -441,8 +441,8 @@ importers:
   services/api:
     dependencies:
       jose:
-        specifier: 6.2.19
-        version: 6.2.19
+        specifier: 6.2.17
+        version: 6.2.17
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261129.1
@@ -3470,8 +3470,11 @@ packages:
   jimp-compact@0.16.1:
     resolution: {integrity: sha512-dZ6Ra7u1G8c4Letq/B5EzAxj4tLFHL+cGtdpR+PVm4yzPDj+lCk+AbivWt1eOM+ikzkowtyV7qSqX6qr3t71Ww==}
 
-  jose@6.2.19:
-    resolution: {integrity: sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==}
+  jose@6.2.17:
+    resolution: {integrity: sha512-wOuK9V1yujQFH5S0ZWmLcDZN7+IKh9bUCC2ZPCf2HDlol3WWHy+PPyNjEI75FXRLMp3vDKQcupP59xhVU95hcg==}
+
+  jose@6.2.18:
+    resolution: {integrity: sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -7940,7 +7943,9 @@ snapshots:
 
   jimp-compact@0.16.1: {}
 
-  jose@6.2.19: {}
+  jose@6.2.17: {}
+
+  jose@6.2.18: {}
 
   js-tokens@4.0.0: {}
 
@@ -9142,7 +9147,7 @@ snapshots:
   supabase@3.4.0:
     dependencies:
       eciesjs: 0.5.1
-      jose: 6.2.19
+      jose: 6.2.18
     optionalDependencies:
       '@supabase/cli-darwin-arm64': 3.4.0
       '@supabase/cli-darwin-x64': 3.4.0

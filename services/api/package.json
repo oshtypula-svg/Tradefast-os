@@ -16,6 +16,6 @@
     "wrangler": "4.169.1"
   },
   "dependencies": {
-    "jose": "6.2.19"
+    "jose": "6.2.17"
   }
 }
