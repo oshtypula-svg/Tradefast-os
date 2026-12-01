@@ -1,0 +1,15 @@
+{
+  "name": "@tradefast/calculations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic business calculations (markup, margin, labor burden).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

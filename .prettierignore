@@ -1,0 +1,15 @@
+pnpm-lock.yaml
+**/.next
+**/dist
+**/.expo
+**/.wrangler
+**/.turbo
+supabase/.temp
+# The v1.0 planning baseline is kept exactly as delivered.
+docs/MASTER_PRODUCT_SPEC.md
+docs/modules
+docs/phases
+docs/*.md
+prompts
+README.md
+CLAUDE.md

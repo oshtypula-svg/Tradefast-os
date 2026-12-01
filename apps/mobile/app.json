@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "TradeFast OS",
+    "slug": "tradefast-os",
+    "scheme": "tradefast",
+    "version": "0.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {},
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

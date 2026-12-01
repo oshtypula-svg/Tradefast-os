@@ -1,0 +1,15 @@
+{
+  "name": "@tradefast/types",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared domain types used by every app and service.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}
