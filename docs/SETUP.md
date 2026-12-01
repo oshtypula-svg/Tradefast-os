@@ -34,6 +34,9 @@ pnpm check          # format, lint, typecheck, test, build
 | Mobile app (Expo) | `pnpm --filter @tradefast/mobile dev` | Expo dev server; press `w` for web |
 | API (Worker) | `pnpm --filter @tradefast/api dev` | http://localhost:8787/health |
 | Database | `pnpm db:start` / `pnpm db:stop` | Studio at http://127.0.0.1:54323 |
+| Database tests | `pnpm db:test` | pgTAP tests in `supabase/tests/` |
+| Rollback check | `pnpm db:rollback-test` | Rolls back every migration, re-applies, re-tests. Wipes local data. |
+| Fresh database | `pnpm db:reset` | Re-runs all migrations. Wipes local data. |
 
 `pnpm db:start` prints local keys. Copy the ones you need into untracked
 `.env.local` files (see each app's `.env.example`) or `services/api/.dev.vars`
