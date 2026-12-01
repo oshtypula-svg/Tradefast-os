@@ -141,4 +141,16 @@ describe("API client", () => {
     expect(calls[1]?.[1].method).toBe("PUT");
     expect(JSON.parse(calls[1]?.[1].body as string)).toEqual({ effect: null });
   });
+
+  it("reads and sets the interface mode", async () => {
+    const workspace = { workspace: "field", mode: "advanced", defaultMode: "simple", chosen: true };
+    const fetchMock = vi.fn(async () => Response.json({ workspace }));
+    const { api } = client(fetchMock as unknown as typeof fetch);
+    expect(await api.workspace(NORTH)).toEqual(workspace);
+    await api.setInterfaceMode(NORTH, null);
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[1]?.[0]).toBe("http://api/v1/workspace");
+    expect(calls[1]?.[1].method).toBe("PUT");
+    expect(JSON.parse(calls[1]?.[1].body as string)).toEqual({ mode: null });
+  });
 });

@@ -1,4 +1,4 @@
-import { COMPANY_ROLES, HVAC_CATEGORIES } from "@tradefast/types";
+import { COMPANY_ROLES, HVAC_CATEGORIES, INTERFACE_MODES } from "@tradefast/types";
 import { z } from "zod";
 
 /** True for IANA time zone names the runtime knows, such as America/Chicago. */
@@ -200,3 +200,9 @@ export type CompanySettingsInput = z.infer<typeof companySettingsInput>;
 export const onboardingStepInput = z.object({
   status: z.enum(["done", "skipped"]).nullable(),
 });
+
+/** PUT /v1/workspace: the person's own mode; null goes back to their role's default. */
+export const interfaceModeInput = z.object({
+  mode: z.enum(INTERFACE_MODES, { error: "Choose Simple, Professional or Advanced" }).nullable(),
+});
+export type InterfaceModeInput = z.infer<typeof interfaceModeInput>;

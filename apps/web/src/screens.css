@@ -721,3 +721,111 @@ a.tf-account__item {
 .dash-onboarding {
   margin-bottom: var(--tf-space-4);
 }
+
+/* Interface modes (decision 0018). The wrapper adds no box of its own. */
+.tf-mode {
+  display: contents;
+}
+
+/* Simple: fewer, larger targets. */
+[data-interface-mode="simple"] .tf-sidebar__link {
+  min-height: 48px;
+  font-size: var(--tf-font-size-md);
+}
+
+/* Advanced: denser layouts for people who live in the app all day. */
+[data-interface-mode="advanced"] .tf-shell__main {
+  padding: var(--tf-space-4);
+}
+[data-interface-mode="advanced"] .tf-sidebar__link {
+  min-height: 36px;
+}
+[data-interface-mode="advanced"] .tf-table th,
+[data-interface-mode="advanced"] .tf-table td {
+  padding: var(--tf-space-2) var(--tf-space-3);
+}
+[data-interface-mode="advanced"] .tf-panel__body {
+  padding: var(--tf-space-3);
+}
+
+.tf-quick-create__trigger {
+  list-style: none;
+  gap: var(--tf-space-1);
+  min-height: 44px;
+  cursor: pointer;
+}
+.tf-quick-create__trigger::-webkit-details-marker {
+  display: none;
+}
+
+/* On a phone the button keeps its name for screen readers but shows only +. */
+@media (max-width: 640px) {
+  .tf-quick-create__trigger {
+    min-width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .tf-quick-create__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.tf-mode-choice {
+  display: grid;
+  gap: var(--tf-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.tf-mode-choice__option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--tf-space-1) var(--tf-space-3);
+  align-items: start;
+  padding: var(--tf-space-3);
+  border: var(--tf-border-width) solid var(--tf-color-border);
+  border-radius: var(--tf-radius-md);
+  cursor: pointer;
+}
+.tf-mode-choice__option:has(input:checked) {
+  border-color: var(--tf-color-primary);
+}
+.tf-mode-choice__option input {
+  margin-top: 4px;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--tf-color-primary);
+}
+.tf-mode-choice__title {
+  font-weight: 600;
+  color: var(--tf-color-text);
+}
+.tf-mode-choice__detail {
+  grid-column: 2;
+  margin: 0;
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+
+.tf-settings {
+  display: grid;
+  gap: var(--tf-space-6);
+  max-width: 720px;
+}
+
+.dash-field {
+  display: grid;
+  gap: var(--tf-space-6);
+  max-width: 720px;
+}
+.dash-field__job {
+  margin: 0;
+  font-size: var(--tf-font-size-lg);
+  font-weight: 600;
+}

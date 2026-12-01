@@ -74,7 +74,7 @@ async function axe(p, name) {
   await checklist.waitFor();
   ok(
     "the dashboard shows the setup checklist",
-    await p.getByText("Finish setting up (1 of 4)").isVisible(),
+    await p.getByText("Finish setting up (1 of 5)").isVisible(),
   );
   await p.getByRole("link", { name: "Continue setup" }).click();
   await p.waitForURL(/\/onboarding\/services/);
@@ -97,8 +97,21 @@ async function axe(p, name) {
   await p.getByLabel("Service radius (miles)").fill("40");
   await p.getByLabel("ZIP or postal codes you serve").fill("78701, 78702\n78703");
   await p.getByRole("button", { name: "Save and continue" }).click();
+  await p.waitForURL(/\/onboarding\/workspace/);
+  ok("saving goes on to the workspace step", true);
+  ok(
+    "the owner starts in Professional",
+    await p.getByLabel("Use my role's default (Professional)", { exact: true }).isChecked(),
+  );
+  await axe(p, "workspace step");
+  await p.getByLabel("Advanced", { exact: true }).check();
+  await p.getByRole("button", { name: "Save and continue" }).click();
   await p.waitForURL(/\/onboarding\/team/);
-  ok("saving goes on to the team step", true);
+  ok("choosing a mode goes on to the team step", true);
+  ok(
+    "Advanced mode is in use",
+    (await p.locator("[data-interface-mode]").getAttribute("data-interface-mode")) === "advanced",
+  );
   await p.screenshot({ path: `${shots}/web-onboarding-team.png`, fullPage: true });
 
   // Team: skip for now.
@@ -132,7 +145,7 @@ async function axe(p, name) {
   );
 
   await p.goto(BASE + "/");
-  ok("the checklist counts progress", await p.getByText("Finish setting up (3 of 4)").isVisible());
+  ok("the checklist counts progress", await p.getByText("Finish setting up (4 of 5)").isVisible());
   ok(
     "and shows the skipped step",
     await p.getByRole("link", { name: "Skipped, finish now" }).isVisible(),
@@ -145,6 +158,42 @@ async function axe(p, name) {
   await p.goto(BASE + "/");
   await p.getByRole("heading", { level: 1 }).first().waitFor();
   ok("and the checklist goes away", (await p.getByTestId("onboarding-checklist").count()) === 0);
+
+  // Owner workspace: the business dashboard, quick create and the palette.
+  ok(
+    "an owner's home is the business dashboard",
+    await p.getByText("Revenue this month").isVisible(),
+  );
+  await p.getByText("New", { exact: true }).click();
+  const create = p.getByRole("group", { name: "Create" });
+  ok(
+    "quick create offers what an owner may make",
+    (await create.getByRole("link").allTextContents()).join(",") ===
+      "New job,New estimate,New customer,New invoice,Invite someone",
+  );
+  await create.getByRole("link", { name: "Invite someone" }).click();
+  await p.waitForURL(/\/team/);
+  ok("quick create opens the right place", true);
+  await p.getByRole("button", { name: /Search or jump to/ }).click();
+  await p.keyboard.type("interface");
+  ok(
+    "Advanced adds settings to the command palette",
+    await p.getByText("Interface mode: Advanced").isVisible(),
+  );
+  await p.keyboard.press("Escape");
+  await p.goto(BASE + "/settings");
+  await p.getByLabel("Simple", { exact: true }).check();
+  await p.getByRole("button", { name: "Save" }).click();
+  await p.getByText("Saved. Your workspace now uses this mode.").waitFor();
+  const owned = (await p.locator('nav[aria-label="Main"] a').allTextContents()).map((x) =>
+    x.trim(),
+  );
+  ok(
+    "an owner in Simple keeps the owner essentials",
+    owned.includes("Financials") && owned.includes("Team") && !owned.includes("Marketing"),
+    owned.join(","),
+  );
+  await p.screenshot({ path: `${shots}/web-settings-simple.png`, fullPage: true });
 
   ok("no page errors", errors.length === 0, errors.join(" | "));
   console.log(results.join("\n"));

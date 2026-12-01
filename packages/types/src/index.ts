@@ -157,12 +157,13 @@ export const ONBOARDING_STEP_LABELS: Record<OnboardingStep, string> = {
 };
 
 /**
- * Steps with a screen so far. Workspace and import join when their screens
- * are built (Phase 03 steps 7 and 8); until then they don't show.
+ * Steps with a screen so far. Import joins when its screens are built
+ * (Phase 03 step 8); until then it doesn't show.
  */
 export const ONBOARDING_READY: readonly OnboardingStep[] = [
   "company",
   "services",
+  "workspace",
   "team",
   "settings",
 ];
@@ -183,6 +184,35 @@ export function nextOnboardingStep(
   const start = after ? steps.indexOf(after) + 1 : 0;
   const ordered = [...steps.slice(start), ...steps.slice(0, start)];
   return ordered.find((s) => !done[s]) ?? null;
+}
+
+/**
+ * How much of the interface a person sees, chosen per person and never tied
+ * to the plan: Simple shows only the essentials for their work, Professional
+ * everything they may use, Advanced adds denser layouts and power tools.
+ */
+export const INTERFACE_MODES = ["simple", "professional", "advanced"] as const;
+export type InterfaceMode = (typeof INTERFACE_MODES)[number];
+
+export const INTERFACE_MODE_LABELS: Record<InterfaceMode, string> = {
+  simple: "Simple",
+  professional: "Professional",
+  advanced: "Advanced",
+};
+
+/** The home screen and navigation a role gets (customer arrives in Phase 12). */
+export const WORKSPACE_KINDS = ["owner", "office", "field"] as const;
+export type WorkspaceKind = (typeof WORKSPACE_KINDS)[number];
+
+/** Response of GET and PUT /v1/workspace. */
+export interface WorkspacePreferences {
+  workspace: WorkspaceKind;
+  /** The mode in use: the person's choice, or their role's default. */
+  mode: InterfaceMode;
+  /** The role's default, used when the person hasn't chosen. */
+  defaultMode: InterfaceMode;
+  /** True when the person picked the mode themselves. */
+  chosen: boolean;
 }
 
 /** Response of GET /v1/onboarding. */

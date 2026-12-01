@@ -2,7 +2,10 @@ import { Badge, Button, Card, ListRow, MyWorkHeader, Text, useTheme } from "@tra
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { workspaceForRole } from "@tradefast/permissions";
+import { useCompany } from "../../src/company/CompanyContext";
 import { OnboardingCard } from "../../src/onboarding/OnboardingCard";
+import { OverviewHome } from "../../src/workspace/OverviewHome";
 
 // Fictional sample jobs for the Phase 01 static design.
 const upcoming = [
@@ -20,12 +23,22 @@ const upcoming = [
   },
 ];
 
-export default function MyWork() {
+/** Home: My Work for field roles, the day at a glance for owners and office. */
+export default function Home() {
+  // The workspace follows the role, known as soon as the companies load.
+  const { current } = useCompany();
+  const workspace = current ? workspaceForRole(current.role) : "field";
+  if (workspace !== "field") return <OverviewHome workspace={workspace} />;
+  return <MyWork />;
+}
+
+function MyWork() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View
       role="main"
+      testID="home-screen"
       style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top + 8 }]}
     >
       <ScrollView contentContainerStyle={styles.content}>

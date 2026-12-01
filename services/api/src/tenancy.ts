@@ -1,5 +1,10 @@
 import { ApiError, type ErrorCode } from "./http";
-import type { CompanyRole, Membership } from "@tradefast/types";
+import {
+  INTERFACE_MODES,
+  type CompanyRole,
+  type InterfaceMode,
+  type Membership,
+} from "@tradefast/types";
 import { isPermission, type EffectivePermissions, type Permission } from "@tradefast/permissions";
 import { isUuid, type Principal } from "./auth";
 
@@ -13,6 +18,9 @@ export interface MembershipStore {
   listMemberships(principal: Principal, token: string): Promise<Membership[]>;
   /** What the caller may do in the company, worked out by the database. */
   permissions(token: string, companyId: string): Promise<EffectivePermissions | null>;
+  /** The caller's own interface mode in the company; null uses the role's default. */
+  interfaceMode(token: string, companyId: string): Promise<InterfaceMode | null>;
+  setInterfaceMode(token: string, companyId: string, mode: InterfaceMode | null): Promise<void>;
 }
 
 /** Refuses the request unless the person has the permission. */
@@ -57,7 +65,42 @@ export function supabaseMembershipStore(options: {
   fetch?: typeof fetch;
 }): MembershipStore {
   const doFetch = options.fetch ?? fetch;
+  async function rpc(
+    token: string,
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<Response> {
+    let response: Response;
+    try {
+      response = await doFetch(`${options.url}/rest/v1/rpc/${name}`, {
+        method: "POST",
+        headers: {
+          apikey: options.publishableKey,
+          authorization: `Bearer ${token}`,
+          accept: "application/json",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(args),
+      });
+    } catch {
+      throw new ApiError("upstream_unavailable");
+    }
+    if (response.status === 401) throw new ApiError("invalid_token");
+    if (response.status === 403) throw new ApiError("not_a_member");
+    if (!response.ok) throw new ApiError("upstream_unavailable");
+    return response;
+  }
   return {
+    async interfaceMode(token, companyId) {
+      const response = await rpc(token, "my_interface_mode", { target_company: companyId });
+      const value = (await response.json()) as unknown;
+      return (INTERFACE_MODES as readonly unknown[]).includes(value)
+        ? (value as InterfaceMode)
+        : null;
+    },
+    async setInterfaceMode(token, companyId, mode) {
+      await rpc(token, "set_interface_mode", { target_company: companyId, new_mode: mode });
+    },
     async listMemberships(principal, token) {
       const query = new URLSearchParams({
         select: "company_id,role,companies(name)",

@@ -1,6 +1,6 @@
 import { createApiClient, type ApiClient } from "@tradefast/api-client";
 import { can, type EffectivePermissions, type Permission } from "@tradefast/permissions";
-import type { Membership } from "@tradefast/types";
+import type { InterfaceMode, Membership, WorkspacePreferences } from "@tradefast/types";
 import {
   createContext,
   useCallback,
@@ -36,6 +36,10 @@ interface CompanyState {
    * the person can't do; the API checks every request again.
    */
   access: EffectivePermissions | null;
+  /** The person's workspace and interface mode here; null while loading. */
+  preferences: WorkspacePreferences | null;
+  /** Saves the person's own mode (null: their role's default). */
+  setInterfaceMode: (mode: InterfaceMode | null) => Promise<void>;
   switchTo: (companyId: string) => Promise<void>;
   /** Reloads the list, then uses the given company if the person belongs to it. */
   refresh: (preferCompanyId?: string) => Promise<void>;
@@ -53,16 +57,22 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [access, setAccess] = useState<EffectivePermissions | null>(null);
+  const [preferences, setPreferences] = useState<WorkspacePreferences | null>(null);
   // A new token (another company, or two-step sign-in passed) can change access.
   const accessToken = session?.access_token ?? null;
 
   useEffect(() => {
     let live = true;
     setAccess(null);
+    setPreferences(null);
     if (!currentId || !accessToken) return;
     api
       .permissions(currentId)
       .then((a) => live && setAccess(a))
+      .catch(() => undefined);
+    api
+      .workspace(currentId)
+      .then((p) => live && setPreferences(p))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -108,6 +118,14 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     [memberships],
   );
 
+  const setInterfaceMode = useCallback(
+    async (mode: InterfaceMode | null) => {
+      if (!currentId) return;
+      setPreferences(await api.setInterfaceMode(currentId, mode));
+    },
+    [currentId],
+  );
+
   const value = useMemo(
     () => ({
       loading,
@@ -115,10 +133,22 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
       memberships,
       current: memberships.find((m) => m.companyId === currentId) ?? null,
       access,
+      preferences,
+      setInterfaceMode,
       switchTo,
       refresh,
     }),
-    [loading, failed, memberships, currentId, access, switchTo, refresh],
+    [
+      loading,
+      failed,
+      memberships,
+      currentId,
+      access,
+      preferences,
+      setInterfaceMode,
+      switchTo,
+      refresh,
+    ],
   );
   return <CompanyContext.Provider value={value}>{children}</CompanyContext.Provider>;
 }

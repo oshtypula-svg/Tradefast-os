@@ -166,7 +166,7 @@ async function mobileThemes(p, name) {
   await m.getByRole("button", { name: "Use an app code instead" }).click();
   await field("6-digit code").fill(await freshCode(secret));
   await m.getByRole("button", { name: "Confirm" }).click();
-  await m.getByText("Current job").first().waitFor({ timeout: 15000 });
+  await m.getByTestId("home-screen").first().waitFor({ timeout: 15000 });
   await m
     .getByRole("tab", { name: /More/ })
     .or(m.getByRole("link", { name: /More/ }))

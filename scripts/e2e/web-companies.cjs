@@ -32,6 +32,8 @@ const results = [];
 const ok = (name, cond, extra = "") => results.push(`${cond ? "ok  " : "FAIL"} ${name} ${extra}`);
 
 async function axe(p, name) {
+  // Next streams the page title; wait for it so the check sees the finished page.
+  await p.waitForFunction(() => document.title !== "", null, { timeout: 5000 }).catch(() => {});
   await p.addScriptTag({ path: AXE });
   const v = await p.evaluate(async () =>
     (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map(

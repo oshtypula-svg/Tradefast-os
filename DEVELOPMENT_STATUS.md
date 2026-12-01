@@ -467,3 +467,29 @@ or real customer data exist.
   are stored but hidden until steps 7 and 8 build those features.
 - Not tested: native iOS and Android builds.
 - Next: step 7, workspaces and interface modes.
+
+### 2026-12-01: Phase 03 step 7, workspaces and interface modes
+
+- Scope: owner, office and field workspaces by role, with their own home
+  screens on web and the phone. Simple, Professional and Advanced modes,
+  chosen per person per company (Simple by default for field roles,
+  Professional for others) in Settings, the phone's More screen and the
+  workspace setup step. Navigation, phone tabs, a new "New" quick-create
+  menu and the command palette show only what the person's permissions
+  open; areas opened directly without permission say so. Settings now has a
+  page. Decision 0018.
+- Tests run and results:
+  - `pnpm check`: passed.
+  - `pnpm db:test`: 209 of 209 (10 new in workspaces.test.sql).
+  - API unit tests: 79 of 79 (4 new). Permissions tests: 19 (6 new
+    workspace and mode rules for every role). API client: 1 new test.
+  - `pnpm db:rollback-test` and `supabase db lint`: passed.
+  - `pnpm e2e`: all suites pass (327 checks), including new web checks for
+    the technician's field home and Simple menu, switching modes, an owner's
+    quick create and Advanced palette, and phone checks for modes, the
+    workspace setup step and the owner's home.
+- Not built yet (kept in scope): global search over records and real
+  quick-create forms (each arrives with its records); the customer
+  (Phase 12) and platform admin (Phase 18) workspaces.
+- Not tested: native iOS and Android builds.
+- Next: step 8, CSV import framework.

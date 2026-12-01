@@ -57,6 +57,15 @@ describe("onboarding order", () => {
     ).toBe("services");
     expect(
       nextOnboardingStep({ company: "done", services: "done", team: "skipped", settings: "done" }),
+    ).toBe("workspace");
+    expect(
+      nextOnboardingStep({
+        company: "done",
+        services: "done",
+        workspace: "done",
+        team: "skipped",
+        settings: "done",
+      }),
     ).toBeNull();
   });
 });

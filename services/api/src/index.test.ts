@@ -10,8 +10,10 @@ import type { Principal } from "./auth";
 import type {
   CompanyProfile,
   CompanyRole,
+  InterfaceMode,
   OnboardingStatus,
   OnboardingStep,
+  WorkspacePreferences,
 } from "@tradefast/types";
 import type { MailMessage } from "./mail";
 import { inviteEmail } from "./mail";
@@ -34,6 +36,10 @@ const BLAIR = "b0000000-0000-4000-8000-00000000000b";
 const KEY = "33333333-3333-4333-8333-333333333333";
 
 const CASEY = "c0000000-0000-4000-8000-00000000000c";
+
+const interfaceModes = new Map<string, InterfaceMode>();
+const subOf = (t: string): string =>
+  (JSON.parse(atob(t.split(".")[1] ?? "")) as { sub: string }).sub;
 
 const memberships: Record<string, Membership[]> = {
   [AVERY]: [{ companyId: NORTH, companyName: "North Air", role: "owner" }],
@@ -291,6 +297,12 @@ beforeAll(async () => {
     memberships: {
       listMemberships: async (principal: Principal) => memberships[principal.userId] ?? [],
       permissions: fakePermissions,
+      interfaceMode: async (t: string, companyId: string) =>
+        interfaceModes.get(`${subOf(t)}|${companyId}`) ?? null,
+      setInterfaceMode: async (t: string, companyId: string, mode: InterfaceMode | null) => {
+        if (mode === null) interfaceModes.delete(`${subOf(t)}|${companyId}`);
+        else interfaceModes.set(`${subOf(t)}|${companyId}`, mode);
+      },
     },
     companies: fakeCompanies(),
     sessions: fakeSessions,
@@ -1187,5 +1199,68 @@ describe("onboarding", () => {
     expect(
       (await call("PUT", "/v1/onboarding/nope", await owner(), { status: "done" })).status,
     ).toBe(404);
+  });
+});
+
+describe("workspace and interface mode", () => {
+  const as = async (sub: string, aal: "aal1" | "aal2" = "aal1") => ({
+    authorization: `Bearer ${await token({ sub, aal })}`,
+    "x-company-id": NORTH,
+    "content-type": "application/json",
+  });
+  const call = (method: string, h: Record<string, string>, body?: unknown) =>
+    handleRequest(
+      new Request("http://localhost/v1/workspace", {
+        method,
+        headers: h,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      deps,
+    );
+  type Body = { workspace: WorkspacePreferences };
+
+  it("gives field roles the field workspace in Simple mode by default", async () => {
+    const res = await call("GET", await as(BLAIR));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Body).workspace).toEqual({
+      workspace: "field",
+      mode: "simple",
+      defaultMode: "simple",
+      chosen: false,
+    });
+  });
+
+  it("gives owners the owner workspace in Professional mode by default", async () => {
+    const res = await call("GET", await as(AVERY, "aal2"));
+    expect(((await res.json()) as Body).workspace).toMatchObject({
+      workspace: "owner",
+      mode: "professional",
+    });
+  });
+
+  it("lets anyone choose their own mode and go back to the default", async () => {
+    const set = await call("PUT", await as(BLAIR), { mode: "advanced" });
+    expect(set.status).toBe(200);
+    expect(((await set.json()) as Body).workspace).toMatchObject({
+      mode: "advanced",
+      chosen: true,
+    });
+    const again = await call("GET", await as(BLAIR));
+    expect(((await again.json()) as Body).workspace.mode).toBe("advanced");
+    // The owner's mode is their own.
+    const owner = await call("GET", await as(AVERY, "aal2"));
+    expect(((await owner.json()) as Body).workspace.mode).toBe("professional");
+    const reset = await call("PUT", await as(BLAIR), { mode: null });
+    expect(((await reset.json()) as Body).workspace).toMatchObject({
+      mode: "simple",
+      chosen: false,
+    });
+  });
+
+  it("refuses unknown modes and other companies", async () => {
+    const bad = await call("PUT", await as(BLAIR), { mode: "expert" });
+    expect(bad.status).toBe(422);
+    const other = await call("GET", { ...(await as(BLAIR)), "x-company-id": SOUTH });
+    expect(other.status).toBe(404);
   });
 });

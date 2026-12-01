@@ -70,6 +70,8 @@ function ThemedStack() {
             <Stack.Screen name="setup/services" />
             <Stack.Screen name="setup/team" />
             <Stack.Screen name="setup/settings" />
+            <Stack.Screen name="setup/workspace" />
+            <Stack.Screen name="interface-mode" />
           </Stack.Protected>
           {/* Invite links open signed in or out. */}
           <Stack.Screen name="invite/[token]" />

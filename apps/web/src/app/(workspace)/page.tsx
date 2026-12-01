@@ -12,7 +12,9 @@ import {
 } from "@tradefast/ui/web";
 import { can } from "@tradefast/permissions";
 import Link from "next/link";
-import { getAccess, getWorkspace, serverApi } from "../../lib/workspace";
+import { getAccess, getPreferences, getWorkspace, serverApi } from "../../lib/workspace";
+import { FieldHome } from "../home/FieldHome";
+import { OfficeHome } from "../home/OfficeHome";
 import { OnboardingChecklist } from "../onboarding/Checklist";
 import { arAging, kpis, openEstimates, recommendations, todaysJobs } from "../../sample/data";
 
@@ -24,8 +26,9 @@ const categoryTone = {
 } as const;
 
 /**
- * Owner dashboard, static design (Phase 01). All figures are fictional sample
- * data; live numbers arrive with the modules that produce them.
+ * Home: the owner dashboard, office home or field "My work", by the person's
+ * workspace (decision 0018). Static designs with fictional sample data; live
+ * numbers arrive with the modules that produce them.
  */
 export default async function Dashboard() {
   const agingTotal = arAging.reduce((sum, b) => sum + b.cents, 0);
@@ -37,13 +40,34 @@ export default async function Dashboard() {
     companyId && can(access, "company.edit")
       ? await (await serverApi()).onboarding(companyId)
       : null;
+  const preferences = companyId ? await getPreferences(companyId) : null;
+  const checklist = onboarding && (
+    <div className="dash-onboarding">
+      <OnboardingChecklist onboarding={onboarding} />
+    </div>
+  );
+  if (preferences?.workspace === "field") {
+    const name = workspace?.user.displayName?.split(" ")[0] || "there";
+    return (
+      <>
+        {checklist}
+        <FieldHome firstName={name} />
+      </>
+    );
+  }
+  if (preferences?.workspace === "office" && access) {
+    return (
+      <>
+        {checklist}
+        <OfficeHome access={access} />
+      </>
+    );
+  }
+  // Money figures only for people who may see the company's finances.
+  const money = can(access, "money.finances");
   return (
     <>
-      {onboarding && (
-        <div className="dash-onboarding">
-          <OnboardingChecklist onboarding={onboarding} />
-        </div>
-      )}
+      {checklist}
       <PageHeader
         eyebrow={
           <span className="design-note">
@@ -61,23 +85,25 @@ export default async function Dashboard() {
       />
 
       <div className="dash-kpis">
-        {kpis.map((k) => (
-          <StatTile
-            key={k.label}
-            label={k.label}
-            value={
-              "cents" in k ? (
-                <Money cents={k.cents} />
-              ) : "percent" in k ? (
-                formatPercent(k.percent)
-              ) : (
-                k.count
-              )
-            }
-            detail={k.change}
-            detailTone={k.tone}
-          />
-        ))}
+        {kpis
+          .filter((k) => money || "count" in k)
+          .map((k) => (
+            <StatTile
+              key={k.label}
+              label={k.label}
+              value={
+                "cents" in k ? (
+                  <Money cents={k.cents} />
+                ) : "percent" in k ? (
+                  formatPercent(k.percent)
+                ) : (
+                  k.count
+                )
+              }
+              detail={k.change}
+              detailTone={k.tone}
+            />
+          ))}
       </div>
 
       <div className="dash-grid">
@@ -188,31 +214,33 @@ export default async function Dashboard() {
             ))}
           </Panel>
 
-          <Panel title="Unpaid invoices by age">
-            <div className="dash-aging">
-              {arAging.map((b, i) => (
-                <div key={b.label} className="dash-aging__row">
-                  <span>{b.label}</span>
-                  <span className="dash-aging__bar" aria-hidden>
-                    <span
-                      className={
-                        i === 3
-                          ? "dash-aging__fill dash-aging__fill--very-late"
-                          : i === 2
-                            ? "dash-aging__fill dash-aging__fill--late"
-                            : "dash-aging__fill"
-                      }
-                      style={{
-                        display: "block",
-                        width: `${Math.round((b.cents / agingTotal) * 100)}%`,
-                      }}
-                    />
-                  </span>
-                  <Money cents={b.cents} />
-                </div>
-              ))}
-            </div>
-          </Panel>
+          {money && (
+            <Panel title="Unpaid invoices by age">
+              <div className="dash-aging">
+                {arAging.map((b, i) => (
+                  <div key={b.label} className="dash-aging__row">
+                    <span>{b.label}</span>
+                    <span className="dash-aging__bar" aria-hidden>
+                      <span
+                        className={
+                          i === 3
+                            ? "dash-aging__fill dash-aging__fill--very-late"
+                            : i === 2
+                              ? "dash-aging__fill dash-aging__fill--late"
+                              : "dash-aging__fill"
+                        }
+                        style={{
+                          display: "block",
+                          width: `${Math.round((b.cents / agingTotal) * 100)}%`,
+                        }}
+                      />
+                    </span>
+                    <Money cents={b.cents} />
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          )}
         </div>
       </div>
     </>

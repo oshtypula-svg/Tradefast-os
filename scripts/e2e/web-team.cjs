@@ -163,6 +163,54 @@ async function inviteLink(to, after = 0) {
   await t.getByRole("button", { name: `Join ${company}` }).click();
   await t.waitForURL(BASE + "/");
   ok("joining opens the workspace", true);
+  // Field workspace in Simple mode: their own day and a short menu.
+  const navText = async () =>
+    (await t.locator('nav[aria-label="Main"] a').allTextContents()).map((x) => x.trim());
+  await t.getByText("Current job").waitFor();
+  ok(
+    "a technician's home is their own work",
+    await t.getByText("Your work for today.").isVisible(),
+  );
+  let links = await navText();
+  ok(
+    "Simple mode shows a short menu",
+    links.includes("My work") && links.includes("Jobs") && !links.includes("Inventory"),
+    links.join(","),
+  );
+  ok(
+    "money and team areas aren't in the menu",
+    !links.includes("Financials") && !links.includes("Team"),
+  );
+  await t.goto(BASE + "/financials");
+  ok(
+    "opening a money area directly says it isn't for their role",
+    await t.getByText("Financials isn't part of your role").isVisible(),
+  );
+  await t.goto(BASE + "/settings");
+  ok(
+    "settings show the field workspace and the role's default",
+    (await t.getByText("Field workspace.").isVisible()) &&
+      (await t.getByLabel("Use my role's default (Simple)", { exact: true }).isChecked()),
+  );
+  await axe(t, "settings");
+  await t.getByLabel("Professional", { exact: true }).check();
+  await t.getByRole("button", { name: "Save" }).click();
+  await t.getByText("Saved. Your workspace now uses this mode.").waitFor();
+  links = await navText();
+  ok(
+    "Professional shows everything the role can open",
+    links.includes("Inventory"),
+    links.join(","),
+  );
+  ok("but still nothing it can't", !links.includes("Financials") && !links.includes("Team"));
+  await t.getByLabel("Use my role's default (Simple)", { exact: true }).check();
+  await t.getByRole("button", { name: "Save" }).click();
+  await t.getByText("Saved. Your workspace now uses this mode.").waitFor();
+  await t
+    .locator('nav[aria-label="Main"] a', { hasText: "Inventory" })
+    .waitFor({ state: "detached", timeout: 10000 })
+    .catch(() => {});
+  ok("going back to the default works", !(await navText()).includes("Inventory"));
   await t.goto(BASE + "/company");
   ok(
     "a technician sees the company profile read-only",
