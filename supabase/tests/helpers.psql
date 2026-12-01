@@ -1,0 +1,35 @@
+-- Not a test file: loaded by each test with \ir. Creates fictional accounts and
+-- lets a test act as one of them, the same way the Data API does.
+create or replace function pg_temp.make_user(user_id uuid, user_email text)
+returns void language sql as $$
+  insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
+    email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values (user_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+    user_email, '', now(), '{}', jsonb_build_object('display_name', split_part(user_email, '@', 1)),
+    now(), now());
+$$;
+
+create or replace function pg_temp.act_as(user_id uuid)
+returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', user_id, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end;
+$$;
+
+create or replace function pg_temp.act_as_anon()
+returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  execute 'set local role anon';
+end;
+$$;
+
+create or replace function pg_temp.reset_role()
+returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+end;
+$$;

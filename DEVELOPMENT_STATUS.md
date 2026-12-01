@@ -1,12 +1,12 @@
 # Development status
 
-Phase 00 merged. Phase 01 (brand and design system) implemented in stacked
-pull requests #2 to #9, awaiting merge. Phases 02 to 19 not started. No
-features, database tables, hosted infrastructure or paid services exist.
+Phases 00 and 01 merged. Phase 02 (authentication and company accounts) in
+progress: plan approved 2026-12-01, 9 steps. Phases 03 to 19 not started. No
+hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
-- [x] Phase 01: Brand and design system (awaiting merge)
-- [ ] Phase 02: Authentication and company accounts
+- [x] Phase 01: Brand and design system
+- [ ] Phase 02: Authentication and company accounts (in progress, step 1 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -89,3 +89,20 @@ features, database tables, hosted infrastructure or paid services exist.
 - Blockers: none.
 - Next proposed task: Phase 02 (authentication and company accounts) planning,
   after owner approval.
+
+### 2026-12-01: Phase 02 step 1, database foundation
+
+- Scope: migration for profiles, companies, company memberships, platform
+  admins and an append-only audit log; row-level security and grants on every
+  table; `create_company` function; rollback file; decision 0008.
+- Tests run and results:
+  - `pnpm db:test` (pgTAP): 27 of 27 passed, covering cross-company reads and
+    writes, signed-out access, direct inserts, the last-owner rule, validation
+    and the audit log.
+  - Tests confirmed to fail when a policy is loosened (2 tests failed with a
+    select-all policy on companies).
+  - `pnpm db:rollback-test`: rollback left nothing behind; re-applied migration
+    passed all tests.
+  - `supabase db lint --level warning`: no findings.
+- Not tested: the new CI database job (runs on the pull request).
+- Next: step 2, API sign-in checks.
