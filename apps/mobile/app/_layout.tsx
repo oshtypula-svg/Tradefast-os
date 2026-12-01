@@ -5,12 +5,27 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
+import { useTheme } from "@tradefast/ui/native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useTheme } from "../src/theme";
+import { AppThemeProvider } from "../src/theme";
+
+function ThemedStack() {
+  const theme = useTheme();
+  return (
+    <>
+      <StatusBar style={theme.name === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.background },
+        }}
+      />
+    </>
+  );
+}
 
 export default function RootLayout() {
-  const theme = useTheme();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -23,14 +38,8 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <>
-      <StatusBar style={theme.name === "dark" ? "light" : "dark"} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.colors.background },
-        }}
-      />
-    </>
+    <AppThemeProvider>
+      <ThemedStack />
+    </AppThemeProvider>
   );
 }
