@@ -1,4 +1,5 @@
-import { COMPANY_PROFILE_EDITORS, COMPANY_ROLE_LABELS } from "@tradefast/types";
+import { can } from "@tradefast/permissions";
+import { COMPANY_ROLE_LABELS } from "@tradefast/types";
 import { PageHeader, Panel } from "@tradefast/ui/web";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -12,8 +13,8 @@ export const metadata: Metadata = { title: "Company profile" };
 export default async function CompanyProfilePage() {
   const workspace = await getWorkspace();
   if (!workspace?.current) redirect("/");
-  const { company, role } = await (await serverApi()).company(workspace.current.companyId);
-  const canEdit = (COMPANY_PROFILE_EDITORS as readonly string[]).includes(role);
+  const { company, role, access } = await (await serverApi()).company(workspace.current.companyId);
+  const canEdit = can(access, "company.edit");
   return (
     <div className="tf-company-page">
       <PageHeader
@@ -21,7 +22,7 @@ export default async function CompanyProfilePage() {
         description={
           canEdit
             ? "Your company's name, kinds of work, time zone and address."
-            : `You're a ${COMPANY_ROLE_LABELS[role].toLowerCase()} here. Only the owner or general manager can change these details.`
+            : `You're a ${COMPANY_ROLE_LABELS[role].toLowerCase()} here. Ask the owner if you need to change these details.`
         }
       />
       <Panel title={company.name}>

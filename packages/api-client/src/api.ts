@@ -7,7 +7,13 @@ import type {
   SessionInfo,
 } from "@tradefast/types";
 import type { CompanyProfileInput, CreateCompanyInput } from "@tradefast/validation";
+import type { EffectivePermissions } from "@tradefast/permissions";
 import { API_ERROR_CODES } from "@tradefast/types";
+
+/** A company with what the caller may do in it. */
+export interface CompanyWithAccess extends CurrentCompany {
+  access: EffectivePermissions;
+}
 
 /** An error from the TradeFast API, or from failing to reach it. */
 export class ApiClientError extends Error {
@@ -34,13 +40,15 @@ export interface ApiClientOptions {
 
 export interface ApiClient {
   me(): Promise<Me>;
-  company(companyId: string): Promise<CurrentCompany>;
+  company(companyId: string): Promise<CompanyWithAccess>;
+  /** What the caller may do in the company. The server checks again on every request. */
+  permissions(companyId: string): Promise<EffectivePermissions>;
   /**
    * Sets up a company owned by the caller. Pass the same requestKey when
    * retrying, so a repeated request never makes a second company.
    */
-  createCompany(input: CreateCompanyInput, requestKey: string): Promise<CurrentCompany>;
-  updateCompany(companyId: string, input: CompanyProfileInput): Promise<CurrentCompany>;
+  createCompany(input: CreateCompanyInput, requestKey: string): Promise<CompanyWithAccess>;
+  updateCompany(companyId: string, input: CompanyProfileInput): Promise<CompanyWithAccess>;
   /** Devices signed in to the person's account. */
   sessions(): Promise<SessionInfo[]>;
   /** Signs one device out. Its tokens stop working at once. */
@@ -109,15 +117,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
   return {
     me: () => request<Me>("/v1/me"),
-    company: (companyId) => request<CurrentCompany>("/v1/company", { companyId }),
+    company: (companyId) => request<CompanyWithAccess>("/v1/company", { companyId }),
+    permissions: async (companyId) =>
+      (await request<{ access: EffectivePermissions }>("/v1/permissions", { companyId })).access,
     createCompany: (input, requestKey) =>
-      request<CurrentCompany>("/v1/companies", {
+      request<CompanyWithAccess>("/v1/companies", {
         method: "POST",
         body: input,
         idempotencyKey: requestKey,
       }),
     updateCompany: (companyId, input) =>
-      request<CurrentCompany>("/v1/company", { method: "PATCH", companyId, body: input }),
+      request<CompanyWithAccess>("/v1/company", { method: "PATCH", companyId, body: input }),
     sessions: async () => (await request<{ sessions: SessionInfo[] }>("/v1/sessions")).sessions,
     revokeSession: (sessionId) =>
       request<void>(`/v1/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),

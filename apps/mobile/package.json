@@ -16,6 +16,7 @@
     "@expo/metro-runtime": "~58.0.17",
     "@supabase/supabase-js": "2.119.0",
     "@tradefast/api-client": "workspace:*",
+    "@tradefast/permissions": "workspace:*",
     "@tradefast/types": "workspace:*",
     "@tradefast/ui": "workspace:*",
     "@tradefast/validation": "workspace:*",

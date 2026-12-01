@@ -109,12 +109,6 @@ export interface CurrentCompany {
   role: CompanyRole;
 }
 
-/** Roles that may edit the company profile. Row-level security agrees. */
-export const COMPANY_PROFILE_EDITORS = [
-  "owner",
-  "general_manager",
-] as const satisfies readonly CompanyRole[];
-
 /** Body of a 422 invalid_input error: one message per field. */
 export interface InvalidInputError {
   error: "invalid_input";

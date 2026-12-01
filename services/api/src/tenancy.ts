@@ -1,5 +1,6 @@
 import { ApiError, type ErrorCode } from "./http";
 import type { CompanyRole, Membership } from "@tradefast/types";
+import { isPermission, type EffectivePermissions, type Permission } from "@tradefast/permissions";
 import { isUuid, type Principal } from "./auth";
 
 export type { CompanyRole, Membership } from "@tradefast/types";
@@ -10,6 +11,13 @@ export type { CompanyRole, Membership } from "@tradefast/types";
  */
 export interface MembershipStore {
   listMemberships(principal: Principal, token: string): Promise<Membership[]>;
+  /** What the caller may do in the company, worked out by the database. */
+  permissions(token: string, companyId: string): Promise<EffectivePermissions | null>;
+}
+
+/** Refuses the request unless the person has the permission. */
+export function requirePermission(effective: EffectivePermissions, permission: Permission): void {
+  if (!effective.permissions.includes(permission)) throw new ApiError("not_allowed");
 }
 
 /** Reads the requested company from the X-Company-Id header. */
@@ -77,6 +85,29 @@ export function supabaseMembershipStore(options: {
         companyName: row.companies?.name ?? "",
         role: row.role,
       }));
+    },
+    async permissions(token, companyId) {
+      let response: Response;
+      try {
+        response = await doFetch(`${options.url}/rest/v1/rpc/my_permissions`, {
+          method: "POST",
+          headers: {
+            apikey: options.publishableKey,
+            authorization: `Bearer ${token}`,
+            accept: "application/json",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ target_company: companyId }),
+        });
+      } catch {
+        throw new ApiError("upstream_unavailable");
+      }
+      if (response.status === 401) throw new ApiError("invalid_token");
+      if (!response.ok) throw new ApiError("upstream_unavailable");
+      const body = (await response.json()) as EffectivePermissions | null;
+      if (!body) return null;
+      // Keep only permissions this build knows, in case the database is newer.
+      return { ...body, permissions: body.permissions.filter(isPermission) };
     },
   };
 }

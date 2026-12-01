@@ -1,4 +1,5 @@
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
+import { resolvePermissions, type PermissionOverride } from "@tradefast/permissions";
+import { SignJWT, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Principal } from "./auth";
 import type { CompanyProfile } from "@tradefast/types";
@@ -19,10 +20,31 @@ let deps: Deps;
 const BLAIR = "b0000000-0000-4000-8000-00000000000b";
 const KEY = "33333333-3333-4333-8333-333333333333";
 
+const CASEY = "c0000000-0000-4000-8000-00000000000c";
+
 const memberships: Record<string, Membership[]> = {
   [AVERY]: [{ companyId: NORTH, companyName: "North Air", role: "owner" }],
   [BLAIR]: [{ companyId: NORTH, companyName: "North Air", role: "technician" }],
+  [CASEY]: [{ companyId: NORTH, companyName: "North Air", role: "general_manager" }],
 };
+
+/** Per-person overrides, as the database would hold them. */
+const overrides: Record<string, PermissionOverride[]> = {
+  [CASEY]: [{ permission: "company.edit", effect: "deny" }],
+};
+
+/** Stand-in for public.my_permissions: the same rules, from the shared package. */
+async function fakePermissions(token: string, companyId: string) {
+  const claims = decodeJwt(token);
+  const userId = claims.sub ?? "";
+  const m = (memberships[userId] ?? []).find((x) => x.companyId === companyId);
+  if (!m) return null;
+  return resolvePermissions({
+    role: m.role,
+    overrides: overrides[userId] ?? [],
+    aal: claims["aal"] === "aal2" ? "aal2" : "aal1",
+  });
+}
 
 const profile = (id: string, name: string): CompanyProfile => ({
   id,
@@ -72,10 +94,16 @@ function fakeCompanies(): CompanyStore & {
   return {
     rows,
     byKey,
-    async create(_token, input, key) {
+    async create(token, input, key) {
       const existing = byKey.get(key);
       if (existing) return existing;
       const id = crypto.randomUUID();
+      // Like create_company: the caller becomes the owner.
+      const sub = decodeJwt(token).sub ?? "";
+      memberships[sub] = [
+        ...(memberships[sub] ?? []),
+        { companyId: id, companyName: input.name, role: "owner" },
+      ];
       rows.set(id, {
         ...profile(id, input.name),
         timeZone: input.timeZone,
@@ -111,6 +139,7 @@ beforeAll(async () => {
     },
     memberships: {
       listMemberships: async (principal: Principal) => memberships[principal.userId] ?? [],
+      permissions: fakePermissions,
     },
     companies: fakeCompanies(),
     sessions: fakeSessions,
@@ -264,7 +293,7 @@ describe("company checks", () => {
       authorization: `Bearer ${await token({ aal: "aal2" })}`,
       "x-company-id": NORTH.toUpperCase(),
     });
-    expect(await res.json()).toEqual({ company: profile(NORTH, "North Air"), role: "owner" });
+    expect(await res.json()).toMatchObject({ company: profile(NORTH, "North Air"), role: "owner" });
   });
 });
 
@@ -378,9 +407,50 @@ describe("editing the company profile", () => {
     expect(await res.json()).toMatchObject({ error: "not_allowed" });
   });
 
+  it("refuses a general manager whose company.edit was taken away", async () => {
+    const res = await send("PATCH", "/v1/company", edit, {
+      authorization: `Bearer ${await token({ sub: CASEY })}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "not_allowed" });
+  });
+
   it("refuses a company the person does not belong to", async () => {
     const res = await send("PATCH", "/v1/company", edit, {
       authorization: `Bearer ${await token()}`,
+      "x-company-id": SOUTH,
+    });
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("permissions", () => {
+  it("returns what the person may do", async () => {
+    const res = await get("/v1/permissions", {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(200);
+    const { access } = (await res.json()) as {
+      access: { permissions: string[]; recordScope: string };
+    };
+    expect(access.permissions).toContain("jobs.edit");
+    expect(access.permissions).not.toContain("money.costs");
+    expect(access.recordScope).toBe("assigned");
+  });
+
+  it("is sent with the company", async () => {
+    const res = await get("/v1/company", {
+      authorization: `Bearer ${await token({ aal: "aal2" })}`,
+      "x-company-id": NORTH,
+    });
+    expect(await res.json()).toMatchObject({ access: { role: "owner", twoStepSatisfied: true } });
+  });
+
+  it("needs a company the person belongs to", async () => {
+    const res = await get("/v1/permissions", {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
       "x-company-id": SOUTH,
     });
     expect(res.status).toBe(404);
@@ -567,5 +637,37 @@ describe("Supabase membership store", () => {
     await expect(store.listMemberships(principal, "t")).rejects.toMatchObject({
       code: "upstream_unavailable",
     });
+  });
+
+  it("asks the database for permissions and drops unknown ones", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        role: "technician",
+        customRoleId: null,
+        customRoleName: null,
+        permissions: ["jobs.view", "future.thing"],
+        recordScope: "assigned",
+        limits: { spendMinor: 0, refundMinor: 0, discountBp: 0 },
+        twoStepSatisfied: true,
+      }),
+    );
+    const store = supabaseMembershipStore({
+      url: "http://db",
+      publishableKey: "pk",
+      fetch: fetchMock,
+    });
+    expect((await store.permissions("t", NORTH))?.permissions).toEqual(["jobs.view"]);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://db/rest/v1/rpc/my_permissions");
+    expect(JSON.parse(init.body as string)).toEqual({ target_company: NORTH });
+  });
+
+  it("returns null when the person is not a member", async () => {
+    const store = supabaseMembershipStore({
+      url: "http://db",
+      publishableKey: "pk",
+      fetch: async () => Response.json(null),
+    });
+    expect(await store.permissions("t", NORTH)).toBeNull();
   });
 });
