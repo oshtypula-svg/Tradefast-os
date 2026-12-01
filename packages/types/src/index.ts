@@ -112,6 +112,87 @@ export interface CompanyProfile {
   countryCode: string;
 }
 
+/** The area a company works in. */
+export interface CompanyServices {
+  categories: HvacCategory[];
+  /** Miles from the company address; null when not set. */
+  serviceRadiusMiles: number | null;
+  /** ZIP or postal codes served, upper case. */
+  servicePostalCodes: string[];
+}
+
+export const MEASUREMENT_UNITS = ["imperial", "metric"] as const;
+export type MeasurementUnits = (typeof MEASUREMENT_UNITS)[number];
+
+/** How customers reach the company and how it measures. */
+export interface CompanySettings {
+  phone: string | null;
+  contactEmail: string | null;
+  website: string | null;
+  units: MeasurementUnits;
+}
+
+/**
+ * Onboarding after the company is made. Every step after "company" can be
+ * skipped and finished later from the checklist.
+ */
+export const ONBOARDING_STEPS = [
+  "company",
+  "services",
+  "workspace",
+  "team",
+  "import",
+  "settings",
+] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+export type OnboardingStatus = "done" | "skipped";
+
+export const ONBOARDING_STEP_LABELS: Record<OnboardingStep, string> = {
+  company: "Company",
+  services: "Services and service area",
+  workspace: "Your workspace",
+  team: "Invite your team",
+  import: "Bring in your data",
+  settings: "Contact details and units",
+};
+
+/**
+ * Steps with a screen so far. Workspace and import join when their screens
+ * are built (Phase 03 steps 7 and 8); until then they don't show.
+ */
+export const ONBOARDING_READY: readonly OnboardingStep[] = [
+  "company",
+  "services",
+  "team",
+  "settings",
+];
+
+export function visibleOnboardingSteps(): OnboardingStep[] {
+  return ONBOARDING_STEPS.filter((s) => ONBOARDING_READY.includes(s));
+}
+
+/**
+ * The next step still to do after `after` (wrapping round), or from the
+ * start; null when every step is done or skipped.
+ */
+export function nextOnboardingStep(
+  done: Partial<Record<OnboardingStep, OnboardingStatus>>,
+  after?: OnboardingStep,
+): OnboardingStep | null {
+  const steps = visibleOnboardingSteps();
+  const start = after ? steps.indexOf(after) + 1 : 0;
+  const ordered = [...steps.slice(start), ...steps.slice(0, start)];
+  return ordered.find((s) => !done[s]) ?? null;
+}
+
+/** Response of GET /v1/onboarding. */
+export interface Onboarding {
+  /** Steps done or skipped; a missing step is still to do. */
+  steps: Partial<Record<OnboardingStep, OnboardingStatus>>;
+  services: CompanyServices;
+  settings: CompanySettings;
+}
+
 /** Response of GET and PATCH /v1/company and POST /v1/companies. */
 export interface CurrentCompany {
   company: CompanyProfile;

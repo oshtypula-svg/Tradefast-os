@@ -70,7 +70,8 @@ export async function createCompanyAction(_prev: FormState, form: FormData): Pro
     return apiError(error, values);
   }
   await rememberCompany(companyId);
-  redirect("/");
+  // Owners pass two-step sign-in setup first; the dashboard links back here.
+  redirect("/onboarding");
 }
 
 export async function updateCompanyAction(_prev: FormState, form: FormData): Promise<FormState> {

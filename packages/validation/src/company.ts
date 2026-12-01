@@ -132,3 +132,71 @@ export const customRoleInput = z.object({
   }),
 });
 export type CustomRoleInput = z.infer<typeof customRoleInput>;
+
+/** One ZIP or postal code, upper case. */
+export const postalCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9][A-Z0-9 -]{1,8}[A-Z0-9]$/, "Use ZIP or postal codes like 78701 or K1A 0B1");
+
+/** ZIP or postal codes, typed one per line or separated by commas. */
+export const postalCodeList = z
+  .string()
+  .max(3000, "That's too many codes")
+  .transform((v) => [
+    ...new Set(
+      v
+        .split(/[\n,;]+/)
+        .map((c) => c.trim().toUpperCase())
+        .filter(Boolean),
+    ),
+  ])
+  .pipe(z.array(postalCode).max(200, "Use 200 codes or fewer"));
+
+export const companyServicesInput = z.object({
+  categories,
+  serviceRadiusMiles: z
+    .number()
+    .int("Use whole miles")
+    .min(1, "Use 1 mile or more")
+    .max(500, "Use 500 miles or fewer")
+    .nullable(),
+  servicePostalCodes: z
+    .array(postalCode)
+    .max(200, "Use 200 codes or fewer")
+    .transform((list) => [...new Set(list)]),
+});
+export type CompanyServicesInput = z.infer<typeof companyServicesInput>;
+
+export const companySettingsInput = z.object({
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Use 30 characters or fewer")
+    .regex(/^$|^[+0-9 ().-]{7,30}$/, "Use digits, spaces and + ( ) - only")
+    .transform((v) => (v === "" ? null : v))
+    .nullable(),
+  contactEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .pipe(z.union([z.literal(""), z.email("Enter a valid email address")]))
+    .transform((v) => (v === "" ? null : v))
+    .nullable(),
+  website: z
+    .string()
+    .trim()
+    .max(200, "Use 200 characters or fewer")
+    .transform((v) => (v === "" || /^https?:\/\//i.test(v) ? v : `https://${v}`))
+    .pipe(z.union([z.literal(""), z.url({ protocol: /^https?$/, error: "Enter a web address" })]))
+    .transform((v) => (v === "" ? null : v))
+    .nullable(),
+  units: z.enum(["imperial", "metric"]),
+});
+export type CompanySettingsInput = z.infer<typeof companySettingsInput>;
+
+export const onboardingStepInput = z.object({
+  status: z.enum(["done", "skipped"]).nullable(),
+});

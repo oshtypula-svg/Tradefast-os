@@ -92,7 +92,7 @@ export function preflight(origin: string | null, allowed: readonly string[]): Re
     status: 204,
     headers: {
       "access-control-allow-origin": origin,
-      "access-control-allow-methods": "GET, POST, PATCH, DELETE",
+      "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
       "access-control-allow-headers": "authorization, content-type, x-company-id, idempotency-key",
       "access-control-max-age": "600",
       vary: "Origin",

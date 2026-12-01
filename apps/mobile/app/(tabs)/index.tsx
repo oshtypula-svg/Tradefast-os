@@ -2,6 +2,7 @@ import { Badge, Button, Card, ListRow, MyWorkHeader, Text, useTheme } from "@tra
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { OnboardingCard } from "../../src/onboarding/OnboardingCard";
 
 // Fictional sample jobs for the Phase 01 static design.
 const upcoming = [
@@ -34,6 +35,10 @@ export default function MyWork() {
           clockedIn
           summary="3 jobs today · Design preview with sample data"
         />
+
+        <View style={styles.pad}>
+          <OnboardingCard />
+        </View>
 
         <View style={styles.pad}>
           <Text variant="label" color="textMuted">

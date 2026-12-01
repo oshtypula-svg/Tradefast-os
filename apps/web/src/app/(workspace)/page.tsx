@@ -10,7 +10,10 @@ import {
   Panel,
   StatTile,
 } from "@tradefast/ui/web";
+import { can } from "@tradefast/permissions";
 import Link from "next/link";
+import { getAccess, getWorkspace, serverApi } from "../../lib/workspace";
+import { OnboardingChecklist } from "../onboarding/Checklist";
 import { arAging, kpis, openEstimates, recommendations, todaysJobs } from "../../sample/data";
 
 const categoryTone = {
@@ -24,10 +27,23 @@ const categoryTone = {
  * Owner dashboard, static design (Phase 01). All figures are fictional sample
  * data; live numbers arrive with the modules that produce them.
  */
-export default function Dashboard() {
+export default async function Dashboard() {
   const agingTotal = arAging.reduce((sum, b) => sum + b.cents, 0);
+  // People who set up the company see what's left to set up.
+  const workspace = await getWorkspace();
+  const companyId = workspace?.current?.companyId;
+  const access = companyId ? await getAccess(companyId) : null;
+  const onboarding =
+    companyId && can(access, "company.edit")
+      ? await (await serverApi()).onboarding(companyId)
+      : null;
   return (
     <>
+      {onboarding && (
+        <div className="dash-onboarding">
+          <OnboardingChecklist onboarding={onboarding} />
+        </div>
+      )}
       <PageHeader
         eyebrow={
           <span className="design-note">

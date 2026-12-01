@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   COMPANY_ROLES,
+  nextOnboardingStep,
   parseSignInMethods,
   COMPANY_ROLE_LABELS,
   HVAC_CATEGORIES,
@@ -44,5 +45,18 @@ describe("extra sign-in methods", () => {
     expect(parseSignInMethods(undefined)).toEqual([]);
     expect(parseSignInMethods("")).toEqual([]);
     expect(parseSignInMethods(" Passkey, google ,facebook")).toEqual(["google", "passkey"]);
+  });
+});
+
+describe("onboarding order", () => {
+  it("finds the next step still to do, wrapping round", () => {
+    expect(nextOnboardingStep({ company: "done" })).toBe("services");
+    expect(nextOnboardingStep({ company: "done", services: "skipped" }, "team")).toBe("settings");
+    expect(
+      nextOnboardingStep({ company: "done", team: "done", settings: "done" }, "settings"),
+    ).toBe("services");
+    expect(
+      nextOnboardingStep({ company: "done", services: "done", team: "skipped", settings: "done" }),
+    ).toBeNull();
   });
 });

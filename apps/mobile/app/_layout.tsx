@@ -67,6 +67,9 @@ function ThemedStack() {
             <Stack.Screen name="recovery-codes" />
             <Stack.Screen name="team" />
             <Stack.Screen name="member/[id]" />
+            <Stack.Screen name="setup/services" />
+            <Stack.Screen name="setup/team" />
+            <Stack.Screen name="setup/settings" />
           </Stack.Protected>
           {/* Invite links open signed in or out. */}
           <Stack.Screen name="invite/[token]" />

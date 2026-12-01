@@ -1,5 +1,17 @@
-import type { CompanyProfile, HvacCategory } from "@tradefast/types";
-import type { CompanyProfileInput, CreateCompanyInput } from "@tradefast/validation";
+import type {
+  CompanyProfile,
+  HvacCategory,
+  MeasurementUnits,
+  Onboarding,
+  OnboardingStatus,
+  OnboardingStep,
+} from "@tradefast/types";
+import type {
+  CompanyProfileInput,
+  CompanyServicesInput,
+  CompanySettingsInput,
+  CreateCompanyInput,
+} from "@tradefast/validation";
 import { ApiError } from "./http";
 
 /**
@@ -16,6 +28,27 @@ export interface CompanyStore {
     companyId: string,
     input: CompanyProfileInput,
   ): Promise<CompanyProfile | null>;
+  /** Null when the caller can't change the company. */
+  onboarding(token: string, companyId: string): Promise<Onboarding | null>;
+  /** Returns false when the database refused the change. */
+  saveServices(token: string, companyId: string, input: CompanyServicesInput): Promise<boolean>;
+  saveSettings(token: string, companyId: string, input: CompanySettingsInput): Promise<boolean>;
+  setOnboardingStep(
+    token: string,
+    companyId: string,
+    step: OnboardingStep,
+    status: OnboardingStatus | null,
+  ): Promise<void>;
+}
+
+interface OnboardingRow {
+  categories: HvacCategory[];
+  service_radius_miles: number | null;
+  service_postal_codes: string[];
+  phone: string | null;
+  contact_email: string | null;
+  website: string | null;
+  units: MeasurementUnits;
 }
 
 interface CompanyRow {
@@ -129,6 +162,81 @@ export function supabaseCompanyStore(options: {
       });
       const rows = (await response.json()) as CompanyRow[];
       return rows[0] ? toProfile(rows[0]) : null;
+    },
+
+    async onboarding(token, companyId) {
+      const companyQuery = new URLSearchParams({
+        select:
+          "categories,service_radius_miles,service_postal_codes,phone,contact_email,website,units",
+        id: `eq.${companyId}`,
+      });
+      const stepQuery = new URLSearchParams({
+        select: "step,status",
+        company_id: `eq.${companyId}`,
+      });
+      const [companies, steps] = await Promise.all([
+        call(`companies?${companyQuery}`, token).then((r) => r.json() as Promise<OnboardingRow[]>),
+        call(`company_onboarding?${stepQuery}`, token).then(
+          (r) => r.json() as Promise<{ step: OnboardingStep; status: OnboardingStatus }[]>,
+        ),
+      ]);
+      const c = companies[0];
+      // Progress is only readable with company.edit; the company step always exists.
+      if (!c || !steps.some((s) => s.step === "company")) return null;
+      return {
+        steps: Object.fromEntries(steps.map((s) => [s.step, s.status])),
+        services: {
+          categories: c.categories,
+          serviceRadiusMiles: c.service_radius_miles,
+          servicePostalCodes: c.service_postal_codes,
+        },
+        settings: {
+          phone: c.phone,
+          contactEmail: c.contact_email,
+          website: c.website,
+          units: c.units,
+        },
+      };
+    },
+
+    async saveServices(token, companyId, input) {
+      const query = new URLSearchParams({ select: "id", id: `eq.${companyId}` });
+      const response = await call(`companies?${query}`, token, {
+        method: "PATCH",
+        headers: { prefer: "return=representation" },
+        body: JSON.stringify({
+          categories: input.categories,
+          service_radius_miles: input.serviceRadiusMiles,
+          service_postal_codes: input.servicePostalCodes,
+        }),
+      });
+      return ((await response.json()) as unknown[]).length > 0;
+    },
+
+    async saveSettings(token, companyId, input) {
+      const query = new URLSearchParams({ select: "id", id: `eq.${companyId}` });
+      const response = await call(`companies?${query}`, token, {
+        method: "PATCH",
+        headers: { prefer: "return=representation" },
+        body: JSON.stringify({
+          phone: input.phone,
+          contact_email: input.contactEmail,
+          website: input.website,
+          units: input.units,
+        }),
+      });
+      return ((await response.json()) as unknown[]).length > 0;
+    },
+
+    async setOnboardingStep(token, companyId, step, status) {
+      await call("rpc/set_onboarding_step", token, {
+        method: "POST",
+        body: JSON.stringify({
+          target_company: companyId,
+          target_step: step,
+          new_status: status,
+        }),
+      });
     },
   };
 }

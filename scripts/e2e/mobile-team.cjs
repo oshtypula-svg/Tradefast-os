@@ -247,6 +247,43 @@ const MOBILE = "http://localhost:8082";
   await p.goto(BASE + "/team");
   ok("the web shows the new role", await p.getByText(`${pat} · Helper`).isVisible());
 
+  // Setup on the phone: Ines, now a general manager, fills in contact details.
+  await m.goto(MOBILE + "/");
+  const card = m.getByTestId("onboarding-card").filter({ visible: true });
+  await card.waitFor({ timeout: 15000 });
+  ok("a general manager sees the setup card on the phone", true);
+  await card.getByText("Contact details and units").click();
+  await m.getByText("How customers reach you").filter({ visible: true }).first().waitFor();
+  await field("Business phone").fill("call us");
+  await m.getByRole("button", { name: "Save and continue" }).filter({ visible: true }).click();
+  await m.getByText("Use digits, spaces and + ( ) - only").filter({ visible: true }).waitFor();
+  ok("a bad phone number is refused on the phone", true);
+  await field("Business phone").fill("512 555 0100");
+  await m
+    .getByRole("radio", { name: /Metric/ })
+    .filter({ visible: true })
+    .click();
+  await axeM("mobile setup settings");
+  await m.getByRole("button", { name: "Save and continue" }).filter({ visible: true }).click();
+  // The next step still to do opens.
+  await m
+    .getByText("What you do and where you go.")
+    .filter({ visible: true })
+    .first()
+    .waitFor({ timeout: 15000 });
+  ok("saving opens the next step", true);
+  await m.getByRole("button", { name: "Skip for now" }).filter({ visible: true }).click();
+  await m.getByRole("button", { name: "Open the team screen" }).filter({ visible: true }).waitFor();
+  await m.getByRole("button", { name: "Continue" }).filter({ visible: true }).click();
+  await m.waitForTimeout(800);
+  await m.goto(MOBILE + "/");
+  await card.waitFor({ timeout: 15000 });
+  ok(
+    "the card follows along",
+    (await card.getByText("Skipped", { exact: true }).count()) === 1 &&
+      (await card.getByText("Done", { exact: true }).count()) === 3,
+  );
+
   ok("no page errors", errors.length === 0, errors.join(" | "));
   console.log(results.join("\n"));
   await b.close();
