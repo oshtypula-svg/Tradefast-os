@@ -550,3 +550,276 @@
   text-align: center !important;
   color: var(--tf-color-text-muted);
 }
+
+/* ---------- App shell ---------- */
+.tf-skip-link {
+  position: absolute;
+  left: var(--tf-space-2);
+  top: -100px;
+  z-index: 100;
+  padding: var(--tf-space-2) var(--tf-space-4);
+  border-radius: var(--tf-radius-md);
+  background: var(--tf-color-primary);
+  color: var(--tf-color-on-primary);
+}
+.tf-skip-link:focus {
+  top: var(--tf-space-2);
+}
+.tf-shell {
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  min-height: 100vh;
+  background: var(--tf-color-background);
+  color: var(--tf-color-text);
+}
+.tf-shell--collapsed {
+  grid-template-columns: 72px 1fr;
+}
+.tf-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  border-inline-end: var(--tf-border-width) solid var(--tf-color-border);
+  background: var(--tf-color-surface);
+}
+.tf-sidebar__brand {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  padding: 0 var(--tf-space-4);
+}
+.tf-sidebar__scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--tf-space-2);
+}
+.tf-sidebar ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tf-sidebar__section + .tf-sidebar__section {
+  margin-top: var(--tf-space-4);
+}
+.tf-sidebar__heading {
+  margin: 0 0 var(--tf-space-1);
+  padding: 0 var(--tf-space-3);
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tf-sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-3);
+  min-height: 40px;
+  padding: 0 var(--tf-space-3);
+  border-radius: var(--tf-radius-md);
+  color: var(--tf-color-text);
+  font-size: var(--tf-font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+.tf-sidebar__link:hover {
+  background: var(--tf-color-surface-raised);
+}
+.tf-sidebar__link--active {
+  background: var(--tf-color-surface-raised);
+  box-shadow: inset 3px 0 0 var(--tf-color-primary);
+  font-weight: 600;
+}
+.tf-sidebar__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--tf-color-text-muted);
+}
+.tf-sidebar__link--active .tf-sidebar__icon {
+  color: var(--tf-color-primary);
+}
+.tf-sidebar__meta {
+  margin-inline-start: auto;
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-xs);
+}
+.tf-shell--collapsed .tf-sidebar__link {
+  justify-content: center;
+  padding: 0;
+}
+.tf-sidebar__collapse {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-2);
+  min-height: 44px;
+  margin: var(--tf-space-2);
+  padding: 0 var(--tf-space-3);
+  border: 0;
+  border-radius: var(--tf-radius-md);
+  background: transparent;
+  color: var(--tf-color-text-muted);
+  font: inherit;
+  font-size: var(--tf-font-size-sm);
+  cursor: pointer;
+}
+.tf-shell--collapsed .tf-sidebar__collapse {
+  justify-content: center;
+}
+.tf-shell__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tf-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-3);
+  min-height: 64px;
+  padding: 0 var(--tf-space-6);
+  border-bottom: var(--tf-border-width) solid var(--tf-color-border);
+  background: var(--tf-color-background);
+}
+.tf-topbar__menu {
+  display: none;
+}
+.tf-shell__main {
+  flex: 1;
+  padding: var(--tf-space-6);
+  outline: none;
+}
+.tf-shell__backdrop {
+  display: none;
+}
+@media (max-width: 899px) {
+  .tf-shell,
+  .tf-shell--collapsed {
+    grid-template-columns: 1fr;
+  }
+  .tf-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: min(288px, 85vw);
+    transform: translateX(-100%);
+    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+    visibility: hidden;
+  }
+  .tf-shell--drawer-open .tf-sidebar {
+    transform: none;
+    visibility: visible;
+  }
+  .tf-shell--drawer-open .tf-shell__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgb(0 0 0 / 0.5);
+  }
+  .tf-sidebar__collapse {
+    display: none;
+  }
+  .tf-topbar {
+    padding: 0 var(--tf-space-3);
+  }
+  .tf-topbar__menu {
+    display: inline-flex;
+  }
+  .tf-shell__main {
+    padding: var(--tf-space-4);
+  }
+}
+
+/* ---------- Command palette ---------- */
+.tf-palette {
+  width: min(640px, calc(100vw - 32px));
+  margin-top: 12vh;
+  overflow: hidden;
+}
+.tf-palette__input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--tf-space-4);
+  border: 0;
+  border-bottom: var(--tf-border-width) solid var(--tf-color-border);
+  background: transparent;
+  color: var(--tf-color-text);
+  font: inherit;
+  font-size: var(--tf-font-size-lg);
+  outline: none;
+}
+.tf-palette__list {
+  max-height: 50vh;
+  margin: 0;
+  padding: var(--tf-space-2);
+  overflow-y: auto;
+  list-style: none;
+}
+.tf-palette__option {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-3);
+  min-height: 44px;
+  padding: 0 var(--tf-space-3);
+  border-radius: var(--tf-radius-md);
+  cursor: pointer;
+}
+.tf-palette__option--active {
+  background: var(--tf-color-surface-raised);
+  box-shadow: inset 3px 0 0 var(--tf-color-primary);
+}
+.tf-palette__group {
+  margin-inline-start: auto;
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-xs);
+}
+.tf-palette__empty {
+  padding: var(--tf-space-4);
+  color: var(--tf-color-text-muted);
+}
+.tf-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tf-space-2);
+  flex: 0 1 380px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 var(--tf-space-3);
+  border: var(--tf-border-width) solid var(--tf-color-border-strong);
+  border-radius: var(--tf-radius-md);
+  background: var(--tf-color-surface);
+  color: var(--tf-color-text-muted);
+  font: inherit;
+  font-size: var(--tf-font-size-sm);
+  cursor: pointer;
+}
+.tf-search-trigger kbd {
+  margin-inline-start: auto;
+  padding: 0 var(--tf-space-1);
+  border: 1px solid var(--tf-color-border-strong);
+  border-radius: var(--tf-radius-sm);
+  font-family: inherit;
+  font-size: var(--tf-font-size-xs);
+}
+
+/* ---------- Wordmark (text version of the working brand mark) ---------- */
+.tf-wordmark {
+  color: var(--tf-color-text);
+  font-size: var(--tf-font-size-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.tf-wordmark__dot {
+  color: var(--tf-color-primary);
+}
+.tf-wordmark--compact {
+  font-size: var(--tf-font-size-2xl);
+}

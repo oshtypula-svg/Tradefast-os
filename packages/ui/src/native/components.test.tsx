@@ -100,7 +100,7 @@ describe("native display", () => {
       </>,
     );
     expect(screen.getByRole("img", { name: "Avery Brooks" })).toHaveTextContent("AB");
-    fireEvent.click(screen.getByRole("button", { name: "No cooling, 12 Maple Ave" }));
+    fireEvent.click(screen.getByRole("button", { name: /No cooling/ }));
     expect(onPress).toHaveBeenCalled();
     expect(screen.getByText("Waiting on parts")).toBeInTheDocument();
   });

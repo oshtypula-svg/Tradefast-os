@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { cx } from "./cx";
 

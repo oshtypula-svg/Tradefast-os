@@ -6,3 +6,5 @@ export * from "./Form";
 export * from "./Overlay";
 export * from "./Tabs";
 export { cx } from "./cx";
+export * from "./AppShell";
+export * from "./CommandPalette";
