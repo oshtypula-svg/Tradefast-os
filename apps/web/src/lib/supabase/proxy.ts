@@ -16,7 +16,12 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
         for (const { name, value } of list) request.cookies.set(name, value);
         response = NextResponse.next({ request });
         for (const { name, value, options } of list) {
-          response.cookies.set(name, value, { ...options, httpOnly: true, sameSite: "lax" });
+          response.cookies.set(name, value, {
+            ...options,
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+          });
         }
       },
     },

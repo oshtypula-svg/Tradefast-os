@@ -20,7 +20,12 @@ export async function createSupabaseServerClient() {
       setAll(list) {
         try {
           for (const { name, value, options } of list) {
-            cookieStore.set(name, value, { ...options, httpOnly: true, sameSite: "lax" });
+            cookieStore.set(name, value, {
+              ...options,
+              httpOnly: true,
+              sameSite: "lax",
+              secure: process.env.NODE_ENV === "production",
+            });
           }
         } catch {
           // Called from a Server Component, where cookies are read-only. The

@@ -42,6 +42,10 @@ pnpm check          # format, lint, typecheck, test, build
 | Web security browser test | `node scripts/e2e/web-security.cjs <dir>` | Needs the database, the API and the web app on port 3000. Reads app codes with `scripts/e2e/totp.cjs`. |
 | Other sign-in browser test | `node scripts/e2e/web-other-sign-in.cjs <dir> off` (or `on`) | `off`: the normal web app. `on`: web app started with `AUTH_EXTRA_METHODS=apple,google,passkey` and the mobile export built with `EXPO_PUBLIC_AUTH_EXTRA_METHODS=google,passkey`. Uses Chromium's virtual passkey device. |
 | Mobile sign-in browser test | `node scripts/e2e/mobile-auth.cjs <dir>` | Needs the database, the API and the Expo web export served on port 8082 |
+| Web security headers | `node scripts/e2e/web-headers.cjs` | Needs the web app on port 3000 |
+| Cross-company browser test | `node scripts/e2e/cross-company.cjs <dir>` | Needs the database, the API, the web app and the mobile export; `SUPABASE_PUBLISHABLE_KEY` set for the Data API checks |
+| Themes and accessibility | `node scripts/e2e/a11y-themes.cjs <dir>` | axe on every Phase 02 screen: web in light, dark and outdoor; mobile in light and dark |
+| Every browser test | `pnpm e2e [dir]` | Runs the API smoke test and all browser tests above (other sign-in in its `off` mode) and fails on any failed check |
 | Fresh database | `pnpm db:reset` | Re-runs all migrations. Wipes local data. |
 
 `pnpm db:start` prints local keys. Copy the ones you need into untracked

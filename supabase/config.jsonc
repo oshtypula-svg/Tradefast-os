@@ -353,6 +353,19 @@
     // },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
+    // Audit hooks (Phase 02 step 9): record wrong passwords and wrong app
+    // codes in audit.events. They never block a sign-in. On hosted Supabase
+    // these two hooks need the Team plan or above; see decision 0012.
+    "hook": {
+      "password_verification_attempt": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/private/hook_password_verification_attempt",
+      },
+      "mfa_verification_attempt": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/private/hook_mfa_verification_attempt",
+      },
+    },
     // "hook": {
     //   "before_user_created": {
     //     "enabled": true,
