@@ -12,10 +12,12 @@ export const metadata: Metadata = { title: "Security" };
 const when = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 export default async function SecurityPage() {
-  const [workspace, twoStep, sessions] = await Promise.all([
+  const api = await serverApi();
+  const [workspace, twoStep, sessions, codesLeft] = await Promise.all([
     getWorkspace(),
     getTwoStep(),
-    (await serverApi()).sessions(),
+    api.sessions(),
+    api.recoveryCodesLeft(),
   ]);
   // Owners and accountants keep at least one app.
   const mustKeep = workspace?.memberships.some((m) => requiresMfa(m.role)) ?? false;
@@ -71,6 +73,23 @@ export default async function SecurityPage() {
             {twoStep.enabled ? "Add another authenticator app" : "Turn on two-step sign-in"}
           </Link>
         </Panel>
+
+        {twoStep.enabled && (
+          <Panel
+            title="Recovery codes"
+            actions={
+              <Badge tone={codesLeft > 2 ? "neutral" : "warning"}>{`${codesLeft} left`}</Badge>
+            }
+          >
+            <p className="tf-security__lead">
+              Each code signs you in once if you lose your phone.{" "}
+              {codesLeft <= 2 && "Make new ones before you run out."}
+            </p>
+            <Link className="tf-security__action" href="/two-step/codes?next=security">
+              Make new recovery codes
+            </Link>
+          </Panel>
+        )}
 
         <Panel title="Signed-in devices">
           <ul className="tf-security__list">

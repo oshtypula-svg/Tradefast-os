@@ -100,6 +100,13 @@ export interface AuthFlows {
   startTwoStepSetup(): Promise<TwoStepSetup>;
   /** Checks a 6-digit app code. On success this session passes two-step sign-in. */
   verifyTwoStep(factorId: string, code: string): Promise<void>;
+  /**
+   * Checks a 6-digit code against each of the person's authenticator apps, so
+   * a backup app works at sign-in too.
+   */
+  verifyAnyTwoStep(code: string): Promise<void>;
+  /** Fetches a new token, for example after a recovery code removed the apps. */
+  refreshSession(): Promise<void>;
   /** Removes an authenticator app (needs a session that passed two-step sign-in). */
   removeTwoStep(factorId: string): Promise<void>;
 }
@@ -212,6 +219,25 @@ export function createAuthFlows(
     },
     async verifyTwoStep(factorId, code) {
       const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+      fail(error);
+    },
+    async verifyAnyTwoStep(code) {
+      const factors = await supabase.auth.mfa.listFactors();
+      fail(factors.error);
+      const verified = (factors.data?.totp ?? []).filter((f) => f.status === "verified");
+      if (verified.length === 0) throw new AuthFlowError("code_invalid");
+      let last: AuthError | null = null;
+      for (const f of verified) {
+        const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: f.id, code });
+        if (!error) return;
+        last = error;
+        // Only a wrong code is worth trying on the next app.
+        if (authErrorCode(error) !== "code_invalid") break;
+      }
+      fail(last);
+    },
+    async refreshSession() {
+      const { error } = await supabase.auth.refreshSession();
       fail(error);
     },
     async removeTwoStep(factorId) {

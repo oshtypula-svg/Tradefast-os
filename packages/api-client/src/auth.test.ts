@@ -155,4 +155,43 @@ describe("two-step sign-in", () => {
       uri: "otpauth://x",
     });
   });
+
+  it("accepts a code from any of the person's apps", async () => {
+    const mfa = {
+      listFactors: vi.fn(async () => ({
+        data: {
+          totp: [
+            { id: "lost", status: "verified" },
+            { id: "pending", status: "unverified" },
+            { id: "backup", status: "verified" },
+          ],
+        },
+        error: null,
+      })),
+      challengeAndVerify: vi.fn(async ({ factorId }: { factorId: string }) => ({
+        data: null,
+        error: factorId === "backup" ? null : new AuthApiError("x", 422, "mfa_verification_failed"),
+      })),
+    };
+    const { supabase } = fakeSupabase({ mfa });
+    await createAuthFlows(supabase, urls).verifyAnyTwoStep("123456");
+    expect(mfa.challengeAndVerify.mock.calls.map((c) => c[0].factorId)).toEqual(["lost", "backup"]);
+  });
+
+  it("reports a wrong code when no app accepts it", async () => {
+    const mfa = {
+      listFactors: vi.fn(async () => ({
+        data: { totp: [{ id: "a", status: "verified" }] },
+        error: null,
+      })),
+      challengeAndVerify: vi.fn(async () => ({
+        data: null,
+        error: new AuthApiError("x", 422, "mfa_verification_failed"),
+      })),
+    };
+    const { supabase } = fakeSupabase({ mfa });
+    await expect(createAuthFlows(supabase, urls).verifyAnyTwoStep("000000")).rejects.toMatchObject({
+      code: "code_invalid",
+    });
+  });
 });

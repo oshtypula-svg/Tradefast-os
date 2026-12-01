@@ -13,11 +13,12 @@ import { startTwoStepAction, verifyTwoStepAction } from "./actions";
  */
 export function TwoStepForm({
   mode,
-  factorId,
+  firstApp = false,
   next = "/",
 }: {
   mode: "setup" | "verify";
-  factorId?: string | undefined;
+  /** Turning two-step sign-in on (not adding a backup app): recovery codes follow. */
+  firstApp?: boolean;
   /** Where to go after: a same-site path, "security" or "reset". */
   next?: string;
 }) {
@@ -70,7 +71,8 @@ export function TwoStepForm({
           </p>
         </div>
       )}
-      <input type="hidden" name="factorId" value={setup?.factorId ?? factorId ?? ""} />
+      <input type="hidden" name="factorId" value={setup?.factorId ?? ""} />
+      <input type="hidden" name="firstApp" value={firstApp ? "1" : "0"} />
       <input type="hidden" name="next" value={next} />
       <TextField
         label="6-digit code"

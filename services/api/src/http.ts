@@ -19,6 +19,7 @@ const STATUS: Record<ErrorCode, number> = {
   not_allowed: 403,
   invalid_input: 422,
   idempotency_key_required: 400,
+  rate_limited: 429,
   upstream_unavailable: 503,
   internal_error: 500,
 };

@@ -4,6 +4,7 @@ import {
   companyProfileInput,
   createCompanyInput,
   emailCode,
+  recoveryCode,
   fieldErrors,
   isTimeZone,
   newPasswordInput,
@@ -86,6 +87,13 @@ describe("sign-in and recovery", () => {
     expect(emailCode.safeParse(" 123456 ").success).toBe(true);
     expect(emailCode.safeParse("12345").success).toBe(false);
     expect(emailCode.safeParse("12345a").success).toBe(false);
+  });
+
+  it("accepts recovery codes in any case, with or without the dash", () => {
+    expect(recoveryCode.parse(" abcde-fghjk ")).toBe("ABCDEFGHJK");
+    expect(recoveryCode.parse("ABCDEFGHJK")).toBe("ABCDEFGHJK");
+    expect(recoveryCode.safeParse("ABCDE").success).toBe(false);
+    expect(recoveryCode.safeParse("123456").success).toBe(false);
   });
 });
 

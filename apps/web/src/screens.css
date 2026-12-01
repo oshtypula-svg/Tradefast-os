@@ -460,6 +460,50 @@ a.tf-account__item {
   color: var(--tf-color-text-muted);
 }
 
+.tf-recovery {
+  display: grid;
+  gap: var(--tf-space-4);
+}
+
+.tf-recovery__codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tf-space-2) var(--tf-space-4);
+  margin: 0;
+  padding: var(--tf-space-4);
+  padding-inline-start: 2.25rem;
+  background: var(--tf-color-surface);
+  border: 1px solid var(--tf-color-border);
+  border-radius: var(--tf-radius-md);
+  color: var(--tf-color-text-muted);
+}
+
+.tf-recovery__codes code {
+  color: var(--tf-color-text);
+  font-size: var(--tf-font-size-md);
+  letter-spacing: 0.05em;
+}
+
+.tf-recovery__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tf-space-3);
+}
+
+.tf-recovery__download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tf-color-primary);
+  font-weight: 600;
+}
+
+.tf-auth a.tf-recovery__continue {
+  color: var(--tf-color-on-primary);
+  text-decoration: none;
+}
+
 .tf-link-button {
   min-height: 44px;
   padding: 0;

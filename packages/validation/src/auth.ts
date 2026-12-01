@@ -56,3 +56,13 @@ export const emailCode = z
   .string()
   .trim()
   .regex(/^\d{6}$/, "Enter the 6-digit code");
+
+/** A two-step recovery code, such as "ABCDE-FGHJK". Case and dashes don't matter. */
+export const recoveryCode = z
+  .string()
+  .trim()
+  .transform((v) => v.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+  .pipe(z.string().regex(/^[A-Z0-9]{10}$/, "Enter a 10-character recovery code"));
+
+/** Body of POST /v1/recovery-codes/use. */
+export const useRecoveryCodeInput = z.object({ code: recoveryCode });

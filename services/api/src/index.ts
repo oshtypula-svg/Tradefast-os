@@ -4,7 +4,12 @@
  * the server confirms membership before anything else runs.
  */
 import { COMPANY_PROFILE_EDITORS, requiresMfa } from "@tradefast/types";
-import { companyProfileInput, createCompanyInput, fieldErrors } from "@tradefast/validation";
+import {
+  companyProfileInput,
+  createCompanyInput,
+  fieldErrors,
+  useRecoveryCodeInput,
+} from "@tradefast/validation";
 import { createRemoteJWKSet } from "jose";
 import type { z } from "zod";
 import { bearerToken, isUuid, verifyAccessToken, type Principal, type TokenVerifier } from "./auth";
@@ -108,6 +113,30 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       if (!isUuid(id)) throw new ApiError("not_found");
       if (!(await ctx.deps.sessions.revoke(token, id.toLowerCase()))) {
         throw new ApiError("not_found");
+      }
+      return new Response(null, { status: 204, headers: { "x-request-id": ctx.requestId } });
+    },
+  },
+  // Two-step recovery codes: how many are left, and making a new set.
+  "/v1/recovery-codes": {
+    GET: async (ctx) => {
+      const { token } = await authenticate(ctx);
+      return json({ left: await ctx.deps.sessions.recoveryCodesLeft(token) }, ctx.requestId);
+    },
+    POST: async (ctx) => {
+      const { principal, token } = await authenticate(ctx);
+      if (principal.aal !== "aal2") throw new ApiError("mfa_required");
+      const codes = await ctx.deps.sessions.createRecoveryCodes(token);
+      return json({ codes }, ctx.requestId, 201);
+    },
+  },
+  // Lost authenticator app: a right code removes the apps so a new one can be set up.
+  "/v1/recovery-codes/use": {
+    POST: async (ctx) => {
+      const { token } = await authenticate(ctx);
+      const { code } = await parseBody(ctx, useRecoveryCodeInput);
+      if (!(await ctx.deps.sessions.useRecoveryCode(token, code))) {
+        throw new ApiError("invalid_input", { code: "That code is wrong or already used." });
       }
       return new Response(null, { status: 204, headers: { "x-request-id": ctx.requestId } });
     },

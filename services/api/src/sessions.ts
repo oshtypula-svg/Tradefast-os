@@ -11,6 +11,12 @@ export interface SessionStore {
   list(token: string): Promise<SessionInfo[]>;
   /** False when the session is not one of the caller's. */
   revoke(token: string, sessionId: string): Promise<boolean>;
+  /** Unused two-step recovery codes left. */
+  recoveryCodesLeft(token: string): Promise<number>;
+  /** Replaces the caller's recovery codes. Needs a session that passed two-step sign-in. */
+  createRecoveryCodes(token: string): Promise<string[]>;
+  /** True when the code was right; the account's authenticator apps are then removed. */
+  useRecoveryCode(token: string, code: string): Promise<boolean>;
 }
 
 interface SessionRow {
@@ -48,6 +54,7 @@ export function supabaseSessionStore(options: {
     }
     if (response.status === 401) throw new ApiError("invalid_token");
     if (response.status === 403) throw new ApiError("session_revoked");
+    if (response.status === 429) throw new ApiError("rate_limited");
     if (!response.ok) throw new ApiError("upstream_unavailable");
     return (await response.json()) as T;
   }
@@ -71,6 +78,15 @@ export function supabaseSessionStore(options: {
     },
     async revoke(token, sessionId) {
       return rpc<boolean>("revoke_session", token, { target_session: sessionId });
+    },
+    async recoveryCodesLeft(token) {
+      return rpc<number>("recovery_codes_left", token);
+    },
+    async createRecoveryCodes(token) {
+      return rpc<string[]>("create_recovery_codes", token);
+    },
+    async useRecoveryCode(token, code) {
+      return rpc<boolean>("use_recovery_code", token, { code });
     },
   };
 }

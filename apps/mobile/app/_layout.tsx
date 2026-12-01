@@ -10,6 +10,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { requiresMfa } from "@tradefast/types";
 import { LockScreen } from "../src/auth/LockScreen";
+import { RecoveryCodesView } from "../src/auth/RecoveryCodesView";
 import { TwoStepScreen } from "../src/auth/TwoStepScreen";
 import { SessionProvider, useSession } from "../src/auth/session";
 import { CompanyProvider, useCompany } from "../src/company/CompanyContext";
@@ -18,7 +19,7 @@ import { AppThemeProvider } from "../src/theme";
 
 function ThemedStack() {
   const theme = useTheme();
-  const { loading, session, locked, twoStep } = useSession();
+  const { loading, session, locked, twoStep, newRecoveryCodes, setNewRecoveryCodes } = useSession();
   const company = useCompany();
   const signedIn = Boolean(session);
   // Keep the splash until the saved session and the person's companies are
@@ -40,6 +41,8 @@ function ThemedStack() {
       <StatusBar style={theme.name === "dark" ? "light" : "dark"} />
       {locked ? (
         <LockScreen />
+      ) : signedIn && newRecoveryCodes ? (
+        <RecoveryCodesView codes={newRecoveryCodes} onContinue={() => setNewRecoveryCodes(null)} />
       ) : signedIn && company.failed && !hasCompany ? (
         <CompanyUnavailable />
       ) : twoStepNeeded ? (
@@ -61,6 +64,7 @@ function ThemedStack() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="job" />
             <Stack.Screen name="two-step-add" />
+            <Stack.Screen name="recovery-codes" />
           </Stack.Protected>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="company-setup" />

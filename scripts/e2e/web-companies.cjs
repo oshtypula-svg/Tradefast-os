@@ -61,6 +61,7 @@ async function turnOnTwoStep(p) {
   const secret = await p.getByTestId("totp-secret").innerText();
   await p.getByLabel("6-digit code").fill(totp(secret));
   await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await p.getByRole("link", { name: "I saved my codes, continue" }).click();
   await p.waitForURL(BASE + "/");
   return secret;
 }

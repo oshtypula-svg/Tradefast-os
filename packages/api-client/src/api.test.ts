@@ -110,4 +110,20 @@ describe("API client", () => {
     expect(url).toBe("http://api/v1/sessions/s2");
     expect(init.method).toBe("DELETE");
   });
+
+  it("reads, makes and uses recovery codes", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/use")) return new Response(null, { status: 204 });
+      if (init?.method === "POST")
+        return Response.json({ codes: ["ABCDE-FGHJK"] }, { status: 201 });
+      return Response.json({ left: 3 });
+    });
+    const { api } = client(fetchMock as unknown as typeof fetch);
+    expect(await api.recoveryCodesLeft()).toBe(3);
+    expect(await api.createRecoveryCodes()).toEqual(["ABCDE-FGHJK"]);
+    await api.useRecoveryCode("abcde-fghjk");
+    const [url, init] = fetchMock.mock.calls[2] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api/v1/recovery-codes/use");
+    expect(JSON.parse(init.body as string)).toEqual({ code: "abcde-fghjk" });
+  });
 });

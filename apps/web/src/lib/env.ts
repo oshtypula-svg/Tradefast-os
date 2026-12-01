@@ -44,6 +44,11 @@ export function safeNext(value: string | null | undefined): string {
   return value;
 }
 
+/** Where a two-step page sends the person when done: a path, "security" or "reset". */
+export function twoStepDestination(next: string | null | undefined): string {
+  return next === "security" ? "/security" : next === "reset" ? "/reset-password" : safeNext(next);
+}
+
 /** The TradeFast API, called from the server only. */
 export function apiBaseUrl(): string {
   return (process.env["API_BASE_URL"] ?? "http://127.0.0.1:8787").replace(/\/$/, "");

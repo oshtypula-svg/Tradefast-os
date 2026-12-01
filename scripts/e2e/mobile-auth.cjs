@@ -132,6 +132,22 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   ok("a wrong app code is refused", true);
   await field("6-digit code").fill(await freshCode(secret));
   await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await p.getByTestId("recovery-codes").waitFor({ timeout: 15000 });
+  await p.waitForFunction(
+    () =>
+      (
+        document
+          .querySelector("[data-testid=recovery-codes]")
+          ?.innerText.match(/[A-Z2-9]{5}-[A-Z2-9]{5}/g) ?? []
+      ).length === 10,
+  );
+  const codes = (await p.getByTestId("recovery-codes").innerText()).match(
+    /[A-Z2-9]{5}-[A-Z2-9]{5}/g,
+  );
+  ok("turning on two-step shows 10 recovery codes", codes && codes.length === 10, String(codes));
+  await axe("recovery codes");
+  await p.screenshot({ path: `${process.argv[2]}/mobile-recovery-codes.png` });
+  await p.getByRole("button", { name: "I saved my codes, continue" }).click();
   await p.getByText("Current job").waitFor({ timeout: 15000 });
   ok("creating the company and turning on two-step opens My Work", true);
 
@@ -152,6 +168,8 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
         .filter({ visible: true })
         .count()) === 1,
   );
+  await p.getByText("10 left").filter({ visible: true }).first().waitFor();
+  ok("More shows 10 recovery codes left", true);
   ok(
     "owners can't remove their only authenticator app",
     (await p.getByRole("button", { name: "Remove" }).filter({ visible: true }).count()) === 0,
@@ -254,6 +272,32 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   await passTwoStep();
   await p.getByText("Current job").waitFor({ timeout: 15000 });
   ok("reset by code signs in with the new password", true);
+
+  // Lost phone: password, then a recovery code, then a new app.
+  await signOut();
+  await field("Email").fill(email);
+  await field("Password").fill("mobile password 456");
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.getByText("Enter your app code").waitFor({ timeout: 15000 });
+  await p.getByRole("button", { name: "Lost your phone? Use a recovery code" }).click();
+  await p.getByText("Use a recovery code", { exact: true }).waitFor();
+  await axe("recovery code sign-in");
+  await field("Recovery code").fill("ZZZZZ-ZZZZZ");
+  await p.getByRole("button", { name: "Use recovery code" }).click();
+  await p.getByText("That code is wrong or already used.").waitFor();
+  ok("a wrong recovery code is refused", true);
+  await field("Recovery code").fill(codes[0].toLowerCase());
+  await p.getByRole("button", { name: "Use recovery code" }).click();
+  await p.getByText("Recovery code accepted").waitFor({ timeout: 15000 });
+  ok("a right code removes the lost app and asks for a new one", true);
+  await p.getByTestId("totp-secret").waitFor();
+  secret = (await p.getByTestId("totp-secret").innerText()).trim();
+  await field("6-digit code").fill(await freshCode(secret));
+  await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await p.getByTestId("recovery-codes").waitFor({ timeout: 15000 });
+  await p.getByRole("button", { name: "I saved my codes, continue" }).click();
+  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  ok("after a new app and new codes, My Work opens", true);
 
   // Code sign-in for an unknown email
   await signOut();

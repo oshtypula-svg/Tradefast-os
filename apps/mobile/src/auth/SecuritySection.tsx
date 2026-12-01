@@ -2,8 +2,8 @@ import type { SessionInfo } from "@tradefast/types";
 import { requiresMfa } from "@tradefast/types";
 import { describeDevice } from "@tradefast/ui";
 import { Badge, Button, Card, Text } from "@tradefast/ui/native";
-import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api, useCompany } from "../company/CompanyContext";
 import { useSession } from "./session";
@@ -16,20 +16,26 @@ export function SecuritySection() {
   const { twoStep, refreshTwoStep } = useSession();
   const { memberships } = useCompany();
   const [devices, setDevices] = useState<SessionInfo[] | null>(null);
+  const [codesLeft, setCodesLeft] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setDevices(await api.sessions());
+      const [sessions, left] = await Promise.all([api.sessions(), api.recoveryCodesLeft()]);
+      setDevices(sessions);
+      setCodesLeft(left);
       setFailed(false);
     } catch {
       setFailed(true);
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Reload when More comes back into view, such as after making new codes.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const mustKeep = memberships.some((m) => requiresMfa(m.role));
   const factors = twoStep?.factors ?? [];
@@ -66,6 +72,23 @@ export function SecuritySection() {
         <Button variant="secondary" fullWidth onPress={() => router.push("/two-step-add")}>
           {twoStep?.enabled ? "Add another authenticator app" : "Turn on two-step sign-in"}
         </Button>
+
+        {twoStep?.enabled ? (
+          <>
+            <View style={styles.row}>
+              <Text variant="heading">Recovery codes</Text>
+              {codesLeft !== null ? (
+                <Badge tone={codesLeft > 2 ? "neutral" : "warning"}>{`${codesLeft} left`}</Badge>
+              ) : null}
+            </View>
+            <Text variant="caption" color="textMuted">
+              Each code signs you in once if you lose your phone.
+            </Text>
+            <Button variant="secondary" fullWidth onPress={() => router.push("/recovery-codes")}>
+              Make new recovery codes
+            </Button>
+          </>
+        ) : null}
 
         <Text variant="heading">Signed-in devices</Text>
         {failed ? <Text color="textMuted">Can't load your devices right now.</Text> : null}

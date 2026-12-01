@@ -31,6 +31,13 @@ interface SessionState {
   setPendingPassword: (password: string | null) => void;
   /** Saves a pending new password, if any. Called after two-step sign-in. */
   finishPasswordReset: () => Promise<void>;
+  /**
+   * Recovery codes to show once, right after two-step sign-in is turned on.
+   * An empty list means they are being made. The app waits on this screen
+   * until the person says they saved them.
+   */
+  newRecoveryCodes: string[] | null;
+  setNewRecoveryCodes: (codes: string[] | null) => void;
 }
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -40,6 +47,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [locked, setLocked] = useState(false);
   const [twoStep, setTwoStep] = useState<TwoStepStatus | null>(null);
+  const [newRecoveryCodes, setNewRecoveryCodes] = useState<string[] | null>(null);
   const pendingPassword = useRef<string | null>(null);
   const setPendingPassword = useCallback((password: string | null) => {
     pendingPassword.current = password;
@@ -61,7 +69,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Re-read two-step state whenever the signed-in session changes.
   useEffect(() => {
     if (session) void refreshTwoStep();
-    else setTwoStep(null);
+    else {
+      setTwoStep(null);
+      setNewRecoveryCodes(null);
+    }
   }, [session, refreshTwoStep]);
 
   useEffect(() => {
@@ -102,6 +113,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refreshTwoStep,
       setPendingPassword,
       finishPasswordReset,
+      newRecoveryCodes,
+      setNewRecoveryCodes,
     }),
     [
       loading,
@@ -112,6 +125,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refreshTwoStep,
       setPendingPassword,
       finishPasswordReset,
+      newRecoveryCodes,
     ],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

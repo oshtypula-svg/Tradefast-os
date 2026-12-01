@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Principal } from "./auth";
 import type { CompanyProfile } from "@tradefast/types";
 import { supabaseCompanyStore, type CompanyStore } from "./companies";
+import { ApiError } from "./http";
 import { handleRequest, type Deps } from "./index";
 import { supabaseMembershipStore, type Membership } from "./tenancy";
 
@@ -53,6 +54,12 @@ const fakeSessions = {
     },
   ],
   revoke: async (_t: string, id: string) => id === KEY,
+  recoveryCodesLeft: async () => 7,
+  createRecoveryCodes: async () => ["ABCDE-FGHJK", "MNPQR-STUVW"],
+  useRecoveryCode: async (_t: string, code: string) => {
+    if (code === "LOCKEDLOCK") throw new ApiError("rate_limited");
+    return code === "ABCDEFGHJK";
+  },
 };
 
 /** In-memory stand-in for the database. Same key, same company. */
@@ -466,6 +473,45 @@ describe("signed-out devices and two-step sign-in", () => {
     expect((await del(NORTH)).status).toBe(404);
     expect((await del("not-a-uuid")).status).toBe(404);
     expect((await del("")).status).toBe(404);
+  });
+});
+
+describe("recovery codes", () => {
+  const post = async (path: string, body: unknown, aal: "aal1" | "aal2" = "aal1") =>
+    handleRequest(
+      new Request(`http://localhost${path}`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${await token({ aal })}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      }),
+      deps,
+    );
+
+  it("says how many codes are left", async () => {
+    const res = await get("/v1/recovery-codes", { authorization: `Bearer ${await token()}` });
+    expect(await res.json()).toEqual({ left: 7 });
+  });
+
+  it("makes new codes only after two-step sign-in", async () => {
+    expect((await post("/v1/recovery-codes", {})).status).toBe(403);
+    const res = await post("/v1/recovery-codes", {}, "aal2");
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ codes: ["ABCDE-FGHJK", "MNPQR-STUVW"] });
+  });
+
+  it("uses a code in any case and with the dash", async () => {
+    expect((await post("/v1/recovery-codes/use", { code: "abcde-fghjk" })).status).toBe(204);
+  });
+
+  it("refuses a wrong, badly formed or rate-limited code", async () => {
+    const wrong = await post("/v1/recovery-codes/use", { code: "ZZZZZ-ZZZZZ" });
+    expect(wrong.status).toBe(422);
+    expect(await wrong.json()).toMatchObject({ fields: { code: expect.any(String) } });
+    expect((await post("/v1/recovery-codes/use", { code: "123" })).status).toBe(422);
+    expect((await post("/v1/recovery-codes/use", { code: "LOCKE-DLOCK" })).status).toBe(429);
   });
 });
 
