@@ -1,3 +1,5 @@
+import type { Membership } from "@tradefast/types";
+
 /** Public settings. Both values are safe in the browser. */
 export function supabaseEnv(): { url: string; publishableKey: string } {
   const url = process.env["NEXT_PUBLIC_SUPABASE_URL"];
@@ -40,4 +42,17 @@ export function safeNext(value: string | null | undefined): string {
     return "/";
   if (isPublicPath(value.split("?")[0] ?? "")) return "/";
   return value;
+}
+
+/** The TradeFast API, called from the server only. */
+export function apiBaseUrl(): string {
+  return (process.env["API_BASE_URL"] ?? "http://127.0.0.1:8787").replace(/\/$/, "");
+}
+
+/** Picks the remembered company if the person still belongs to it, else the first. */
+export function pickCompany(
+  memberships: Membership[],
+  remembered: string | undefined,
+): Membership | null {
+  return memberships.find((m) => m.companyId === remembered) ?? memberships[0] ?? null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicPath, safeNext } from "./env";
+import { isPublicPath, pickCompany, safeNext } from "./env";
 
 describe("safeNext", () => {
   it("keeps same-site paths", () => {
@@ -44,5 +44,23 @@ describe("isPublicPath", () => {
     for (const path of ["/", "/estimates/sample", "/settings", "/sign-inx", "/styleguidex"]) {
       expect(isPublicPath(path)).toBe(false);
     }
+  });
+});
+
+describe("pickCompany", () => {
+  const north = { companyId: "n", companyName: "North Air", role: "owner" as const };
+  const south = { companyId: "s", companyName: "South Heat", role: "technician" as const };
+
+  it("uses the remembered company when the person belongs to it", () => {
+    expect(pickCompany([north, south], "s")).toBe(south);
+  });
+
+  it("falls back to the first company for a stale or forged cookie", () => {
+    expect(pickCompany([north, south], "someone-elses")).toBe(north);
+    expect(pickCompany([north, south], undefined)).toBe(north);
+  });
+
+  it("returns null for a person with no company yet", () => {
+    expect(pickCompany([], "n")).toBeNull();
   });
 });

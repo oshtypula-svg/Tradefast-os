@@ -67,3 +67,7 @@
 .tf-auth__message--notice {
   border-color: var(--tf-color-success);
 }
+
+.tf-auth__card--wide {
+  max-width: 560px;
+}

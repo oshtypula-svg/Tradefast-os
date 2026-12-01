@@ -37,7 +37,7 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
     await p.addScriptTag({ path: AXE });
     const v = await p.evaluate(async () =>
       (await axe.run(document, { resultTypes: ["violations"] })).violations.map(
-        (v) => `${v.id}(${v.nodes.length})`,
+        (v) => `${v.id}(${v.nodes.map((n) => n.target.join(" ")).join(";")})`,
       ),
     );
     ok(`axe: ${name}`, v.length === 0, v.join(","));
@@ -84,8 +84,21 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
   };
   await field("6-digit code").fill(await mailCode(email, "Confirm"));
   await p.getByRole("button", { name: "Confirm and sign in" }).click();
+  await p.getByText("Set up your company").waitFor({ timeout: 15000 });
+  ok("code confirms the account and opens company setup", true);
+  await p.getByRole("button", { name: "Create company" }).click();
+  await p.getByText("Enter the company name").waitFor();
+  ok(
+    "company setup shows field errors",
+    await p.getByText("Choose at least one kind of work").isVisible(),
+  );
+  await axe("company setup");
+  await p.screenshot({ path: `${process.argv[2]}/mobile-company-setup.png` });
+  await field("Company name").fill("Riley Air");
+  await p.getByRole("checkbox", { name: "Residential service" }).click();
+  await p.getByRole("button", { name: "Create company" }).click();
   await p.getByText("Current job").waitFor({ timeout: 15000 });
-  ok("code confirms the account and opens My Work", true);
+  ok("creating the company opens My Work", true);
 
   await p
     .getByRole("tab", { name: /More/ })
@@ -94,6 +107,50 @@ const ok = (n, c, x = "") => results.push(`${c ? "ok  " : "FAIL"} ${n} ${x}`);
     .click();
   await p.getByText("Riley Chen").waitFor();
   ok("More shows the signed-in person", true);
+  ok(
+    "More shows the company in use",
+    await p.getByText("Riley Air").filter({ visible: true }).first().isVisible(),
+  );
+
+  // Add a second company, then switch back
+  await p.getByRole("button", { name: "Add a company" }).click();
+  await p.getByText("Add a company").filter({ visible: true }).first().waitFor();
+  await p.waitForTimeout(600);
+  await field("Company name").fill("Riley North");
+  await p.getByRole("checkbox", { name: "Commercial" }).filter({ visible: true }).click();
+  await p.getByRole("button", { name: "Create company" }).filter({ visible: true }).click();
+  await p.getByText("Current job").filter({ visible: true }).first().waitFor({ timeout: 15000 });
+  await p
+    .getByRole("tab", { name: /More/ })
+    .or(p.getByRole("link", { name: /More/ }))
+    .filter({ visible: true })
+    .first()
+    .click();
+  await p.getByText("Switch company").filter({ visible: true }).first().waitFor();
+  ok(
+    "the new company is in use",
+    await p.getByText("Riley North").filter({ visible: true }).first().isVisible(),
+  );
+  await p.screenshot({ path: `${process.argv[2]}/mobile-more-company.png` });
+  await axe("More with companies");
+  await p.getByText("Riley Air").filter({ visible: true }).first().click();
+  await p.waitForFunction(
+    () =>
+      document.body.innerText.includes("Riley North") &&
+      document.body.innerText.indexOf("Riley Air") < document.body.innerText.indexOf("Riley North"),
+  );
+  ok("switching puts the other company in use", true);
+  await p.reload();
+  await p.getByText("Current job").waitFor({ timeout: 15000 });
+  await p
+    .getByRole("tab", { name: /More/ })
+    .or(p.getByRole("link", { name: /More/ }))
+    .filter({ visible: true })
+    .first()
+    .click();
+  await p.getByText("Switch company").filter({ visible: true }).first().waitFor();
+  const order = await p.evaluate(() => document.body.innerText);
+  ok("the choice survives a reload", order.indexOf("Riley Air") < order.indexOf("Riley North"));
   ok("no biometric toggle on web", !(await p.getByText("Unlock with Face ID").isVisible()));
   await p.screenshot({ path: `${process.argv[2]}/mobile-more-account.png` });
   await p.getByRole("button", { name: "Sign out", exact: true }).filter({ visible: true }).click();

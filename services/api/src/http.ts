@@ -13,12 +13,19 @@ const STATUS: Record<ErrorCode, number> = {
   invalid_company_id: 400,
   // 404, not 403, so a caller cannot tell whether a company exists.
   not_a_member: 404,
+  not_allowed: 403,
+  invalid_input: 422,
+  idempotency_key_required: 400,
   upstream_unavailable: 503,
   internal_error: 500,
 };
 
 export class ApiError extends Error {
-  constructor(readonly code: ErrorCode) {
+  constructor(
+    readonly code: ErrorCode,
+    /** For invalid_input: one message per field, safe to show people. */
+    readonly fields?: Record<string, string>,
+  ) {
     super(code);
     this.name = "ApiError";
   }
@@ -28,13 +35,18 @@ export class ApiError extends Error {
   }
 }
 
-export function errorResponse(code: ErrorCode, requestId: string): Response {
+export function errorResponse(
+  code: ErrorCode,
+  requestId: string,
+  fields?: Record<string, string>,
+): Response {
   const headers: Record<string, string> = { "x-request-id": requestId };
   if (STATUS[code] === 401) {
     headers["www-authenticate"] =
       `Bearer error="${code === "unauthenticated" ? "invalid_request" : "invalid_token"}"`;
   }
-  return Response.json({ error: code, requestId }, { status: STATUS[code], headers });
+  const body = fields ? { error: code, requestId, fields } : { error: code, requestId };
+  return Response.json(body, { status: STATUS[code], headers });
 }
 
 export function json(body: unknown, requestId: string, status = 200): Response {
@@ -66,9 +78,29 @@ export function preflight(origin: string | null, allowed: readonly string[]): Re
     headers: {
       "access-control-allow-origin": origin,
       "access-control-allow-methods": "GET, POST, PATCH, DELETE",
-      "access-control-allow-headers": "authorization, content-type, x-company-id",
+      "access-control-allow-headers": "authorization, content-type, x-company-id, idempotency-key",
       "access-control-max-age": "600",
       vary: "Origin",
     },
   });
+}
+
+/** Largest JSON body the API accepts, in bytes. */
+export const MAX_BODY_BYTES = 16 * 1024;
+
+/** Reads a JSON body, refusing anything too large or not JSON. */
+export async function readJson(request: Request): Promise<unknown> {
+  const type = request.headers.get("content-type") ?? "";
+  if (!type.toLowerCase().startsWith("application/json")) {
+    throw new ApiError("invalid_input", { form: "Send the request as JSON" });
+  }
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) {
+    throw new ApiError("invalid_input", { form: "The request is too large" });
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ApiError("invalid_input", { form: "The request is not valid JSON" });
+  }
 }

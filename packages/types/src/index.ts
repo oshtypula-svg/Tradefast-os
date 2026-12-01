@@ -65,6 +65,9 @@ export const API_ERROR_CODES = [
   "company_required",
   "invalid_company_id",
   "not_a_member",
+  "not_allowed",
+  "invalid_input",
+  "idempotency_key_required",
   "upstream_unavailable",
   "internal_error",
 ] as const;
@@ -82,8 +85,36 @@ export interface Me {
   memberships: Membership[];
 }
 
-/** Response of GET /v1/company. */
+/** A company's profile, as the API returns it. */
+export interface CompanyProfile {
+  id: string;
+  name: string;
+  legalName: string | null;
+  timeZone: string;
+  categories: HvacCategory[];
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  region: string | null;
+  postalCode: string | null;
+  countryCode: string;
+}
+
+/** Response of GET and PATCH /v1/company and POST /v1/companies. */
 export interface CurrentCompany {
-  company: { id: string; name: string };
+  company: CompanyProfile;
   role: CompanyRole;
+}
+
+/** Roles that may edit the company profile. Row-level security agrees. */
+export const COMPANY_PROFILE_EDITORS = [
+  "owner",
+  "general_manager",
+] as const satisfies readonly CompanyRole[];
+
+/** Body of a 422 invalid_input error: one message per field. */
+export interface InvalidInputError {
+  error: "invalid_input";
+  requestId: string;
+  fields: Record<string, string>;
 }

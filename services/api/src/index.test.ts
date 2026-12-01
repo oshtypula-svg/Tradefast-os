@@ -1,6 +1,8 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Principal } from "./auth";
+import type { CompanyProfile } from "@tradefast/types";
+import { supabaseCompanyStore, type CompanyStore } from "./companies";
 import { handleRequest, type Deps } from "./index";
 import { supabaseMembershipStore, type Membership } from "./tenancy";
 
@@ -13,9 +15,62 @@ let signingKey: CryptoKey;
 let otherKey: CryptoKey;
 let deps: Deps;
 
+const BLAIR = "b0000000-0000-4000-8000-00000000000b";
+const KEY = "33333333-3333-4333-8333-333333333333";
+
 const memberships: Record<string, Membership[]> = {
   [AVERY]: [{ companyId: NORTH, companyName: "North Air", role: "owner" }],
+  [BLAIR]: [{ companyId: NORTH, companyName: "North Air", role: "technician" }],
 };
+
+const profile = (id: string, name: string): CompanyProfile => ({
+  id,
+  name,
+  legalName: null,
+  timeZone: "America/Chicago",
+  categories: ["commercial"],
+  addressLine1: null,
+  addressLine2: null,
+  city: null,
+  region: null,
+  postalCode: null,
+  countryCode: "US",
+});
+
+/** In-memory stand-in for the database. Same key, same company. */
+function fakeCompanies(): CompanyStore & {
+  byKey: Map<string, string>;
+  rows: Map<string, CompanyProfile>;
+} {
+  const rows = new Map<string, CompanyProfile>([[NORTH, profile(NORTH, "North Air")]]);
+  const byKey = new Map<string, string>();
+  return {
+    rows,
+    byKey,
+    async create(_token, input, key) {
+      const existing = byKey.get(key);
+      if (existing) return existing;
+      const id = crypto.randomUUID();
+      rows.set(id, {
+        ...profile(id, input.name),
+        timeZone: input.timeZone,
+        categories: input.categories,
+      });
+      byKey.set(key, id);
+      return id;
+    },
+    async get(_token, id) {
+      return rows.get(id) ?? null;
+    },
+    async update(_token, id, input) {
+      const row = rows.get(id);
+      if (!row) return null;
+      const next = { ...row, name: input.name, city: input.city ?? null };
+      rows.set(id, next);
+      return next;
+    },
+  };
+}
 
 beforeAll(async () => {
   const pair = await generateKeyPair("ES256", { extractable: true });
@@ -32,6 +87,7 @@ beforeAll(async () => {
     memberships: {
       listMemberships: async (principal: Principal) => memberships[principal.userId] ?? [],
     },
+    companies: fakeCompanies(),
     allowedOrigins: ["http://localhost:3000"],
     newRequestId: () => "req-1",
   };
@@ -181,7 +237,165 @@ describe("company checks", () => {
       authorization: `Bearer ${await token()}`,
       "x-company-id": NORTH.toUpperCase(),
     });
-    expect(await res.json()).toEqual({ company: { id: NORTH, name: "North Air" }, role: "owner" });
+    expect(await res.json()).toEqual({ company: profile(NORTH, "North Air"), role: "owner" });
+  });
+});
+
+function send(
+  method: string,
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  return handleRequest(
+    new Request(`http://localhost${path}`, {
+      method,
+      headers: { "content-type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+    deps,
+  );
+}
+
+const newCompany = {
+  name: " Delta Comfort ",
+  timeZone: "America/Denver",
+  categories: ["installation"],
+};
+
+describe("creating a company", () => {
+  it("needs a signed-in person", async () => {
+    expect(
+      (await send("POST", "/v1/companies", newCompany, { "idempotency-key": KEY })).status,
+    ).toBe(401);
+  });
+
+  it("needs an idempotency key", async () => {
+    const res = await send("POST", "/v1/companies", newCompany, {
+      authorization: `Bearer ${await token()}`,
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "idempotency_key_required" });
+  });
+
+  it("returns one message per bad field", async () => {
+    const res = await send(
+      "POST",
+      "/v1/companies",
+      { name: "", timeZone: "Mars/Olympus", categories: [] },
+      { authorization: `Bearer ${await token()}`, "idempotency-key": KEY },
+    );
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { fields: Record<string, string> };
+    expect(Object.keys(body.fields).sort()).toEqual(["categories", "name", "timeZone"]);
+  });
+
+  it("refuses a body that is not JSON", async () => {
+    const res = await send("POST", "/v1/companies", "{not json", {
+      authorization: `Bearer ${await token()}`,
+      "idempotency-key": KEY,
+    });
+    expect(res.status).toBe(422);
+  });
+
+  it("refuses a body over 16 KB", async () => {
+    const res = await send(
+      "POST",
+      "/v1/companies",
+      { ...newCompany, padding: "x".repeat(17_000) },
+      { authorization: `Bearer ${await token()}`, "idempotency-key": KEY },
+    );
+    expect(res.status).toBe(422);
+  });
+
+  it("creates the company with the caller as owner, and a retry returns the same one", async () => {
+    const headers = { authorization: `Bearer ${await token()}`, "idempotency-key": KEY };
+    const first = await send("POST", "/v1/companies", newCompany, headers);
+    expect(first.status).toBe(201);
+    const made = (await first.json()) as { company: CompanyProfile; role: string };
+    expect(made.role).toBe("owner");
+    expect(made.company.name).toBe("Delta Comfort");
+    const again = (await (await send("POST", "/v1/companies", newCompany, headers)).json()) as {
+      company: CompanyProfile;
+    };
+    expect(again.company.id).toBe(made.company.id);
+  });
+});
+
+describe("editing the company profile", () => {
+  const edit = {
+    name: "North Air & Heat",
+    timeZone: "America/Chicago",
+    categories: ["commercial"],
+    countryCode: "US",
+    city: "Duluth",
+  };
+
+  it("lets an owner edit", async () => {
+    const res = await send("PATCH", "/v1/company", edit, {
+      authorization: `Bearer ${await token()}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      company: { name: "North Air & Heat", city: "Duluth" },
+    });
+  });
+
+  it("refuses a technician before touching the database", async () => {
+    const res = await send("PATCH", "/v1/company", edit, {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "not_allowed" });
+  });
+
+  it("refuses a company the person does not belong to", async () => {
+    const res = await send("PATCH", "/v1/company", edit, {
+      authorization: `Bearer ${await token()}`,
+      "x-company-id": SOUTH,
+    });
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("Supabase company store", () => {
+  it("calls create_company as the user with the request key", async () => {
+    const fetchMock = vi.fn(async () => Response.json(NORTH));
+    const store = supabaseCompanyStore({
+      url: "http://db",
+      publishableKey: "pk",
+      fetch: fetchMock,
+    });
+    const id = await store.create(
+      "user-token",
+      { name: "North Air", timeZone: "UTC", categories: ["commercial"], countryCode: "US" },
+      KEY,
+    );
+    expect(id).toBe(NORTH);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://db/rest/v1/rpc/create_company");
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      company_request_key: KEY,
+      company_country_code: "US",
+    });
+    expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer user-token");
+  });
+
+  it("treats an update that changed no rows as not allowed", async () => {
+    const store = supabaseCompanyStore({
+      url: "http://db",
+      publishableKey: "pk",
+      fetch: async () => Response.json([]),
+    });
+    const input = {
+      name: "N",
+      timeZone: "UTC",
+      categories: ["commercial" as const],
+      countryCode: "US",
+    };
+    expect(await store.update("t", NORTH, input)).toBeNull();
   });
 });
 

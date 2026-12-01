@@ -10,7 +10,9 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Membership } from "@tradefast/types";
 import { AccountMenu } from "./AccountMenu";
+import { CompanySwitcher } from "./CompanySwitcher";
 import { allSections, navGroups } from "./nav";
 
 const COLLAPSED_KEY = "tf.sidebar.collapsed";
@@ -33,9 +35,13 @@ function Wordmark({ compact = false }: { compact?: boolean }) {
 export function WorkspaceShell({
   children,
   user,
+  memberships,
+  current,
 }: {
   children: ReactNode;
   user: { name: string; email: string };
+  memberships: Membership[];
+  current: Membership;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -100,6 +106,7 @@ export function WorkspaceShell({
               <span>Search or jump to</span>
               <kbd aria-hidden>Ctrl K</kbd>
             </button>
+            <CompanySwitcher memberships={memberships} current={current} />
             <span style={{ marginInlineStart: "auto" }}>
               <AccountMenu name={user.name} email={user.email} />
             </span>

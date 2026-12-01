@@ -2,36 +2,20 @@
 
 import { Avatar } from "@tradefast/ui/web";
 import { LogOut } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { signOutAction } from "./app/(auth)/actions";
+import { useDetailsDismiss } from "./useDetailsDismiss";
 
 /** The signed-in person, with sign-out. Closes on Escape or outside click. */
 export function AccountMenu({ name, email }: { name: string; email: string }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-
-  useEffect(() => {
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      const el = ref.current;
-      if (!el?.open) return;
-      if (
-        event instanceof KeyboardEvent ? event.key === "Escape" : !el.contains(event.target as Node)
-      ) {
-        el.open = false;
-        if (event instanceof KeyboardEvent) el.querySelector("summary")?.focus();
-      }
-    };
-    document.addEventListener("click", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("click", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, []);
+  const ref = useDetailsDismiss();
 
   return (
     <details className="tf-account" ref={ref}>
-      <summary className="tf-account__trigger" aria-label={`Account: ${name}`}>
-        <Avatar name={name} size="sm" />
+      <summary className="tf-account__trigger">
+        <span aria-hidden>
+          <Avatar name={name} size="sm" />
+        </span>
+        <span className="tf-visually-hidden">Account: {name}</span>
       </summary>
       <div className="tf-account__panel">
         <p className="tf-account__name">{name}</p>

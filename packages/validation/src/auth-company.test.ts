@@ -93,7 +93,11 @@ describe("companies", () => {
   const good = { name: "  North Air  ", timeZone: "America/Chicago", categories: ["commercial"] };
 
   it("trims the name and keeps the rest", () => {
-    expect(createCompanyInput.parse(good)).toEqual({ ...good, name: "North Air" });
+    expect(createCompanyInput.parse(good)).toEqual({
+      ...good,
+      name: "North Air",
+      countryCode: "US",
+    });
   });
 
   it("matches the database limits", () => {
@@ -129,5 +133,26 @@ describe("companies", () => {
     expect(parsed.city).toBeNull();
     expect(parsed.countryCode).toBe("US");
     expect(parsed.postalCode).toBe("55802");
+  });
+});
+
+describe("new company setup", () => {
+  it("takes an optional address and defaults the country to US", () => {
+    const parsed = createCompanyInput.parse({
+      name: "Delta Comfort",
+      timeZone: "America/Denver",
+      categories: ["installation"],
+      addressLine1: " 12 Main St ",
+      city: "",
+    });
+    expect(parsed.addressLine1).toBe("12 Main St");
+    expect(parsed.city).toBeNull();
+    expect(parsed.countryCode).toBe("US");
+    expect("legalName" in parsed).toBe(false);
+  });
+
+  it("rejects a three-letter country", () => {
+    const bad = { name: "D", timeZone: "UTC", categories: ["commercial"], countryCode: "USA" };
+    expect(createCompanyInput.safeParse(bad).success).toBe(false);
   });
 });

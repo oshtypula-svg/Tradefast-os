@@ -1,0 +1,55 @@
+import { ApiClientError, createApiClient, type ApiClient } from "@tradefast/api-client";
+import type { Membership } from "@tradefast/types";
+import { cookies } from "next/headers";
+import { cache } from "react";
+import { apiBaseUrl, pickCompany } from "./env";
+import { createSupabaseServerClient, getSignedInUser, type SignedInUser } from "./supabase/server";
+
+/**
+ * Remembers which company the person last chose on this browser. It is only a
+ * preference: the API checks membership on every request.
+ */
+export const COMPANY_COOKIE = "tf_company";
+
+/** API client that acts as the signed-in person, for server code. */
+export async function serverApi(): Promise<ApiClient> {
+  const supabase = await createSupabaseServerClient();
+  return createApiClient({
+    baseUrl: apiBaseUrl(),
+    getAccessToken: async () =>
+      (await supabase.auth.getSession()).data.session?.access_token ?? null,
+  });
+}
+
+export interface Workspace {
+  user: SignedInUser;
+  memberships: Membership[];
+  /** The company in use, or null when the person belongs to none yet. */
+  current: Membership | null;
+}
+
+/** The signed-in person and their companies, once per request. */
+export const getWorkspace = cache(async (): Promise<Workspace | null> => {
+  const user = await getSignedInUser();
+  if (!user) return null;
+  const api = await serverApi();
+  let memberships: Membership[];
+  try {
+    memberships = (await api.me()).memberships;
+  } catch (error) {
+    if (error instanceof ApiClientError && error.status === 401) return null;
+    throw error;
+  }
+  const remembered = (await cookies()).get(COMPANY_COOKIE)?.value;
+  return { user, memberships, current: pickCompany(memberships, remembered) };
+});
+
+export async function rememberCompany(companyId: string): Promise<void> {
+  (await cookies()).set(COMPANY_COOKIE, companyId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}

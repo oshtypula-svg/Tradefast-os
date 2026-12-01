@@ -20,6 +20,12 @@ const optionalText = (max: number) =>
     .nullable()
     .optional();
 
+const countryCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{2}$/, "Use a two-letter country code");
+
 export const hvacCategory = z.enum(HVAC_CATEGORIES);
 export const companyRole = z.enum(COMPANY_ROLES);
 
@@ -38,9 +44,6 @@ export const categories = z
   .max(4)
   .refine((list) => new Set(list).size === list.length, "Each kind of work can be chosen once");
 
-export const createCompanyInput = z.object({ name: companyName, timeZone, categories });
-export type CreateCompanyInput = z.infer<typeof createCompanyInput>;
-
 export const companyProfileInput = z.object({
   name: companyName,
   legalName: optionalText(200),
@@ -51,10 +54,12 @@ export const companyProfileInput = z.object({
   city: optionalText(100),
   region: optionalText(100),
   postalCode: optionalText(20),
-  countryCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{2}$/, "Use a two-letter country code"),
+  countryCode,
 });
 export type CompanyProfileInput = z.infer<typeof companyProfileInput>;
+
+/** New company setup: the profile without the legal name; country defaults to US. */
+export const createCompanyInput = companyProfileInput
+  .omit({ legalName: true })
+  .extend({ countryCode: countryCode.default("US") });
+export type CreateCompanyInput = z.infer<typeof createCompanyInput>;

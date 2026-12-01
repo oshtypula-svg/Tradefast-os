@@ -44,7 +44,8 @@ export function DataTable<Row>({
   };
 
   return (
-    <div className="tf-table-wrap">
+    // Focusable so keyboard users can scroll a wide table sideways.
+    <div className="tf-table-wrap" role="region" aria-label={caption} tabIndex={0}>
       <table className="tf-table" aria-busy={loading || undefined}>
         <caption className="tf-visually-hidden">{caption}</caption>
         <thead>
