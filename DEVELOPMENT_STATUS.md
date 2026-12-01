@@ -6,7 +6,7 @@ hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 1 of 9)
+- [ ] Phase 02: Authentication and company accounts (in progress, step 2 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -106,3 +106,18 @@ hosted infrastructure, paid services or real customer data exist.
   - `supabase db lint --level warning`: no findings.
 - Not tested: the new CI database job (runs on the pull request).
 - Next: step 2, API sign-in checks.
+
+### 2026-12-01: Phase 02 step 2, API sign-in checks
+
+- Scope: the Worker verifies Supabase access tokens (ES256 public keys from
+  the project's key set, issuer, audience, expiry, role), confirms company
+  membership on the server by asking the database as the user, and returns
+  coded errors. Routes: `/health`, `/v1/me`, `/v1/company`. CORS only for
+  listed origins. The API holds no secret keys.
+- Tests run and results:
+  - `pnpm --filter @tradefast/api test`: 20 of 20 passed (missing, malformed,
+    forged, expired, unsigned and wrong-issuer tokens; company checks; CORS).
+  - `scripts/api-smoke.sh` against `wrangler dev` and the local stack with real
+    sign-ups: 8 of 8 checks passed, including each company being refused the other.
+- Not tested: the API on Cloudflare (not deployed; needs approval).
+- Next: step 3, shared validation and API client.

@@ -1,0 +1,98 @@
+import { ApiError, type ErrorCode } from "./http";
+import { isUuid, type Principal } from "./auth";
+
+export type CompanyRole =
+  | "owner"
+  | "general_manager"
+  | "office_manager"
+  | "dispatcher"
+  | "salesperson"
+  | "project_manager"
+  | "technician"
+  | "installer"
+  | "apprentice"
+  | "accountant"
+  | "subcontractor";
+
+export interface Membership {
+  companyId: string;
+  companyName: string;
+  role: CompanyRole;
+}
+
+/**
+ * Reads data as the signed-in person. Implementations must pass the person's
+ * own token so the database applies row-level security as a second check.
+ */
+export interface MembershipStore {
+  listMemberships(principal: Principal, token: string): Promise<Membership[]>;
+}
+
+/** Reads the requested company from the X-Company-Id header. */
+export function requestedCompanyId(request: Request): string {
+  const value = request.headers.get("x-company-id");
+  if (!value) throw new ApiError("company_required");
+  if (!isUuid(value)) throw new ApiError("invalid_company_id");
+  return value.toLowerCase();
+}
+
+/**
+ * Confirms on the server that the person is an active member of the company.
+ * The company id from the client is only a request; this lookup decides.
+ */
+export async function requireMembership(
+  store: MembershipStore,
+  principal: Principal,
+  token: string,
+  companyId: string,
+): Promise<Membership> {
+  const memberships = await store.listMemberships(principal, token);
+  const match = memberships.find((m) => m.companyId === companyId);
+  if (!match) throw new ApiError("not_a_member" satisfies ErrorCode);
+  return match;
+}
+
+interface MembershipRow {
+  company_id: string;
+  role: CompanyRole;
+  companies: { name: string } | null;
+}
+
+/** MembershipStore backed by the Supabase Data API, called with the user's token. */
+export function supabaseMembershipStore(options: {
+  url: string;
+  publishableKey: string;
+  fetch?: typeof fetch;
+}): MembershipStore {
+  const doFetch = options.fetch ?? fetch;
+  return {
+    async listMemberships(principal, token) {
+      const query = new URLSearchParams({
+        select: "company_id,role,companies(name)",
+        user_id: `eq.${principal.userId}`,
+        status: "eq.active",
+        order: "created_at.asc",
+      });
+      let response: Response;
+      try {
+        response = await doFetch(`${options.url}/rest/v1/company_memberships?${query}`, {
+          headers: {
+            apikey: options.publishableKey,
+            authorization: `Bearer ${token}`,
+            accept: "application/json",
+          },
+        });
+      } catch {
+        throw new ApiError("upstream_unavailable");
+      }
+      if (response.status === 401) throw new ApiError("invalid_token");
+      if (!response.ok) throw new ApiError("upstream_unavailable");
+      const rows = (await response.json()) as MembershipRow[];
+      return rows.map((row) => ({
+        companyId: row.company_id,
+        companyName: row.companies?.name ?? "",
+        role: row.role,
+      }));
+    },
+  };
+}

@@ -36,6 +36,7 @@ pnpm check          # format, lint, typecheck, test, build
 | Database | `pnpm db:start` / `pnpm db:stop` | Studio at http://127.0.0.1:54323 |
 | Database tests | `pnpm db:test` | pgTAP tests in `supabase/tests/` |
 | Rollback check | `pnpm db:rollback-test` | Rolls back every migration, re-applies, re-tests. Wipes local data. |
+| API smoke test | `bash scripts/api-smoke.sh` | Needs the database and `wrangler dev` running and `SUPABASE_PUBLISHABLE_KEY` set |
 | Fresh database | `pnpm db:reset` | Re-runs all migrations. Wipes local data. |
 
 `pnpm db:start` prints local keys. Copy the ones you need into untracked
