@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from "vitest";
+import { ApiClientError, createApiClient } from "./api";
+
+const NORTH = "11111111-1111-4111-8111-111111111111";
+
+function client(fetchImpl: typeof fetch, token: string | null = "tok") {
+  const onUnauthorized = vi.fn();
+  const api = createApiClient({
+    baseUrl: "http://api/",
+    getAccessToken: async () => token,
+    onUnauthorized,
+    fetch: fetchImpl,
+  });
+  return { api, onUnauthorized };
+}
+
+describe("API client", () => {
+  it("sends the token and returns /v1/me", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ user: { id: "u" }, memberships: [] }));
+    const { api } = client(fetchMock);
+    expect(await api.me()).toEqual({ user: { id: "u" }, memberships: [] });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api/v1/me");
+    expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer tok");
+  });
+
+  it("sends the company id for company routes", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ company: { id: NORTH, name: "N" }, role: "owner" }),
+    );
+    const { api } = client(fetchMock);
+    await api.company(NORTH);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["x-company-id"]).toBe(NORTH);
+  });
+
+  it("does not call the API when signed out", async () => {
+    const fetchMock = vi.fn();
+    const { api, onUnauthorized } = client(fetchMock, null);
+    await expect(api.me()).rejects.toMatchObject({ code: "unauthenticated" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it("turns API errors into coded errors and reports expired sessions", async () => {
+    const { api, onUnauthorized } = client(async () =>
+      Response.json({ error: "token_expired" }, { status: 401, headers: { "x-request-id": "r1" } }),
+    );
+    const error = await api.me().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiClientError);
+    expect(error).toMatchObject({ code: "token_expired", status: 401, requestId: "r1" });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it("maps unknown error bodies to internal_error", async () => {
+    const { api } = client(async () => new Response("<html>bad gateway</html>", { status: 502 }));
+    await expect(api.me()).rejects.toMatchObject({ code: "internal_error", status: 502 });
+  });
+
+  it("reports network failures", async () => {
+    const { api } = client(async () => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(api.me()).rejects.toMatchObject({ code: "network_error", status: 0 });
+  });
+});

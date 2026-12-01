@@ -16,6 +16,7 @@
     "wrangler": "4.169.1"
   },
   "dependencies": {
+    "@tradefast/types": "workspace:*",
     "jose": "6.2.17"
   }
 }

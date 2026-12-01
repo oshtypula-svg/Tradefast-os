@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tradefast/types": "workspace:*",
     "zod": "4.6.7"
   }
 }
