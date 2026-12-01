@@ -13,3 +13,4 @@ accepted; a later record supersedes it instead.
 | [0006](0006-web-component-styling.md) | Plain CSS with theme variables for shared web components | Accepted | 2026-12-01 |
 | [0007](0007-design-system-structure.md) | Design system structure and working brand | Accepted | 2026-12-01 |
 | [0008](0008-tenant-data-model-and-security.md) | Tenant data model and database security | Accepted | 2026-12-01 |
+| [0009](0009-company-context-and-retry-safe-creates.md) | Company in use, and retry-safe creates | Accepted | 2026-12-01 |

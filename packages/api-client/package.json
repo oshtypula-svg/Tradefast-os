@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",
-    "@tradefast/types": "workspace:*"
+    "@tradefast/types": "workspace:*",
+    "@tradefast/validation": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.4"

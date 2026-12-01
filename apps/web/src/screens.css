@@ -274,3 +274,113 @@
   outline: 2px solid var(--tf-color-focus);
   outline-offset: -2px;
 }
+
+/* Company setup and profile form ------------------------------------------ */
+
+.tf-company-form {
+  display: grid;
+  gap: var(--tf-space-4);
+}
+
+.tf-company-form__fields {
+  display: grid;
+  gap: var(--tf-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.tf-company-form__row {
+  align-items: start;
+  display: grid;
+  gap: var(--tf-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.tf-choice-group {
+  display: grid;
+  gap: var(--tf-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.tf-choice-group legend {
+  padding: 0;
+  margin-bottom: var(--tf-space-1);
+}
+
+.tf-choice-group .tf-field__hint {
+  margin: 0 0 var(--tf-space-1);
+}
+
+.tf-company-page {
+  max-width: 720px;
+}
+
+/* Company switcher ---------------------------------------------------------- */
+
+.tf-company-switcher__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-2);
+  min-height: 44px;
+  padding: 0 var(--tf-space-3);
+  border: var(--tf-border-width) solid var(--tf-color-border);
+  border-radius: var(--tf-radius-md);
+  color: var(--tf-color-text);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  max-width: 260px;
+}
+
+.tf-company-switcher__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.tf-company-switcher__trigger:focus-visible {
+  outline: 2px solid var(--tf-color-focus);
+  outline-offset: 2px;
+}
+
+.tf-company-switcher__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-company-switcher .tf-account__panel {
+  inset-inline-end: auto;
+  inset-inline-start: 0;
+  min-width: 280px;
+}
+
+.tf-company-switcher__heading {
+  margin: 0 0 var(--tf-space-1);
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+
+.tf-company-switcher__role {
+  margin-inline-start: auto;
+  color: var(--tf-color-text-muted);
+  font-size: var(--tf-font-size-sm);
+}
+
+.tf-company-switcher__divider {
+  height: 1px;
+  margin: var(--tf-space-1) 0;
+  background: var(--tf-color-border);
+  border: 0;
+}
+
+.tf-company-form__row > * {
+  min-width: 0;
+}
+
+a.tf-account__item {
+  text-decoration: none;
+}

@@ -63,4 +63,37 @@ describe("API client", () => {
     });
     await expect(api.me()).rejects.toMatchObject({ code: "network_error", status: 0 });
   });
+
+  it("posts a new company with the idempotency key", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ company: { id: NORTH }, role: "owner" }, { status: 201 }),
+    );
+    const { api } = client(fetchMock);
+    const input = {
+      name: "North Air",
+      timeZone: "UTC",
+      categories: ["commercial" as const],
+      countryCode: "US",
+    };
+    await api.createCompany(input, "key-1");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api/v1/companies");
+    expect(init.method).toBe("POST");
+    const headers = init.headers as Record<string, string>;
+    expect(headers["idempotency-key"]).toBe("key-1");
+    expect(headers["content-type"]).toBe("application/json");
+    expect(JSON.parse(init.body as string)).toEqual(input);
+  });
+
+  it("passes field messages from a 422", async () => {
+    const { api } = client(async () =>
+      Response.json(
+        { error: "invalid_input", requestId: "r", fields: { name: "Enter the company name" } },
+        { status: 422 },
+      ),
+    );
+    const error = await api.updateCompany(NORTH, {} as never).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiClientError);
+    expect((error as ApiClientError).fields).toEqual({ name: "Enter the company name" });
+  });
 });

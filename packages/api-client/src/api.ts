@@ -1,4 +1,5 @@
 import type { ApiErrorCode, CurrentCompany, Me } from "@tradefast/types";
+import type { CompanyProfileInput, CreateCompanyInput } from "@tradefast/validation";
 import { API_ERROR_CODES } from "@tradefast/types";
 
 /** An error from the TradeFast API, or from failing to reach it. */
@@ -7,6 +8,8 @@ export class ApiClientError extends Error {
     readonly code: ApiErrorCode | "network_error",
     readonly status: number,
     readonly requestId: string | null = null,
+    /** For invalid_input: one message per field. */
+    readonly fields: Record<string, string> = {},
   ) {
     super(code);
     this.name = "ApiClientError";
@@ -25,13 +28,26 @@ export interface ApiClientOptions {
 export interface ApiClient {
   me(): Promise<Me>;
   company(companyId: string): Promise<CurrentCompany>;
+  /**
+   * Sets up a company owned by the caller. Pass the same requestKey when
+   * retrying, so a repeated request never makes a second company.
+   */
+  createCompany(input: CreateCompanyInput, requestKey: string): Promise<CurrentCompany>;
+  updateCompany(companyId: string, input: CompanyProfileInput): Promise<CurrentCompany>;
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH";
+  companyId?: string;
+  body?: unknown;
+  idempotencyKey?: string;
 }
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const doFetch = options.fetch ?? ((input, init) => fetch(input, init));
   const base = options.baseUrl.replace(/\/$/, "");
 
-  async function request<T>(path: string, companyId?: string): Promise<T> {
+  async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const token = await options.getAccessToken();
     if (!token) {
       options.onUnauthorized?.();
@@ -41,28 +57,45 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       authorization: `Bearer ${token}`,
       accept: "application/json",
     };
-    if (companyId) headers["x-company-id"] = companyId;
+    if (opts.companyId) headers["x-company-id"] = opts.companyId;
+    if (opts.idempotencyKey) headers["idempotency-key"] = opts.idempotencyKey;
+    if (opts.body !== undefined) headers["content-type"] = "application/json";
 
     let response: Response;
     try {
-      response = await doFetch(`${base}${path}`, { headers });
+      response = await doFetch(`${base}${path}`, {
+        method: opts.method ?? "GET",
+        headers,
+        ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+      });
     } catch {
       throw new ApiClientError("network_error", 0);
     }
     const requestId = response.headers.get("x-request-id");
     if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+        fields?: Record<string, string>;
+      } | null;
       const code = (API_ERROR_CODES as readonly string[]).includes(body?.error ?? "")
         ? (body?.error as ApiErrorCode)
         : "internal_error";
       if (response.status === 401) options.onUnauthorized?.();
-      throw new ApiClientError(code, response.status, requestId);
+      throw new ApiClientError(code, response.status, requestId, body?.fields ?? {});
     }
     return (await response.json()) as T;
   }
 
   return {
     me: () => request<Me>("/v1/me"),
-    company: (companyId) => request<CurrentCompany>("/v1/company", companyId),
+    company: (companyId) => request<CurrentCompany>("/v1/company", { companyId }),
+    createCompany: (input, requestKey) =>
+      request<CurrentCompany>("/v1/companies", {
+        method: "POST",
+        body: input,
+        idempotencyKey: requestKey,
+      }),
+    updateCompany: (companyId, input) =>
+      request<CurrentCompany>("/v1/company", { method: "PATCH", companyId, body: input }),
   };
 }

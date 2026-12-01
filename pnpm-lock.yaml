@@ -410,6 +410,9 @@ importers:
       '@tradefast/types':
         specifier: workspace:*
         version: link:../types
+      '@tradefast/validation':
+        specifier: workspace:*
+        version: link:../validation
     devDependencies:
       '@types/node':
         specifier: 24.19.4
@@ -494,9 +497,15 @@ importers:
       '@tradefast/types':
         specifier: workspace:*
         version: link:../../packages/types
+      '@tradefast/validation':
+        specifier: workspace:*
+        version: link:../../packages/validation
       jose:
         specifier: 6.2.17
         version: 6.2.17
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261129.1

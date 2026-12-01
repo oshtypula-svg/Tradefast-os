@@ -16,6 +16,15 @@ async function latestMail(to, subjectPart) {
   }
   throw new Error("no mail " + subjectPart);
 }
+// New accounts set up a company before reaching the workspace.
+async function setupCompany(p, name) {
+  await p.waitForURL(/\/setup\/company/);
+  await p.locator("input[name=name]").fill(name);
+  await p.getByLabel("Commercial").check();
+  await p.locator("select[name=timeZone]").selectOption("America/Chicago");
+  await p.getByRole("button", { name: "Create company" }).click();
+  await p.waitForURL(BASE + "/");
+}
 const results = [];
 const ok = (name, cond, extra = "") => {
   results.push(`${cond ? "ok  " : "FAIL"} ${name} ${extra}`);
@@ -52,13 +61,15 @@ const ok = (name, cond, extra = "") => {
   );
   await p.getByLabel("6-digit code").fill(code);
   await p.getByRole("button", { name: "Sign in" }).click();
-  await p.waitForURL(BASE + "/");
+  await p.waitForURL(/\/setup\/company/);
+  ok("code confirms, signs in and opens company setup", true);
+  await setupCompany(p, "Stone Mechanical");
   ok(
-    "code confirms and signs in",
+    "after setup the workspace opens",
     (await p
-      .getByRole("button", { name: /Account: Avery Stone/ })
+      .locator("summary.tf-account__trigger", { hasText: "Account: Avery Stone" })
       .isVisible()
-      .catch(() => false)) || (await p.locator('summary[aria-label^="Account"]').isVisible()),
+      .catch(() => false)) || (await p.locator("summary.tf-account__trigger").isVisible()),
   );
 
   // Signed-in user visiting /sign-in goes home
@@ -66,7 +77,7 @@ const ok = (name, cond, extra = "") => {
   ok("signed-in /sign-in redirects home", p.url() === BASE + "/", p.url());
 
   // Sign out
-  await p.locator('summary[aria-label^="Account"]').click();
+  await p.locator("summary.tf-account__trigger").click();
   await p.getByRole("button", { name: "Sign out", exact: true }).click();
   await p.waitForURL(/sign-in/);
   await p.goto(BASE + "/estimates/sample");
@@ -94,7 +105,7 @@ const ok = (name, cond, extra = "") => {
   ok("sign-in returns to the page asked for", true);
 
   // Open redirect attempt
-  await p.locator('summary[aria-label^="Account"]').click();
+  await p.locator("summary.tf-account__trigger").click();
   await p.getByRole("button", { name: "Sign out", exact: true }).click();
   await p.waitForURL(/sign-in/);
   await p.goto(BASE + "/sign-in?next=//evil.example/x");
@@ -103,7 +114,7 @@ const ok = (name, cond, extra = "") => {
   await p.getByRole("button", { name: "Sign in" }).click();
   await p.waitForURL((u) => !u.toString().includes("sign-in"));
   ok("next=//evil.example is ignored", p.url() === BASE + "/", p.url());
-  await p.locator('summary[aria-label^="Account"]').click();
+  await p.locator("summary.tf-account__trigger").click();
   await p.getByRole("button", { name: "Sign out", exact: true }).click();
   await p.waitForURL(/sign-in/);
 
@@ -153,7 +164,7 @@ const ok = (name, cond, extra = "") => {
 
   // Old password fails, new one works; then sign out everywhere
   await p.goto(BASE + "/");
-  await p.locator('summary[aria-label^="Account"]').click();
+  await p.locator("summary.tf-account__trigger").click();
   await p.getByRole("button", { name: "Sign out", exact: true }).click();
   await p.waitForURL(/sign-in/);
   await p.getByLabel("Email").fill(email);
@@ -184,7 +195,7 @@ const ok = (name, cond, extra = "") => {
     auth.map((c) => c.name).join(","),
   );
 
-  await p.locator('summary[aria-label^="Account"]').click();
+  await p.locator("summary.tf-account__trigger").click();
   await p.getByRole("button", { name: "Sign out on all devices" }).click();
   await p.waitForURL(/sign-in/);
   // The other device's access token lives up to 1 hour, but its refresh token is revoked.
@@ -204,10 +215,12 @@ const ok = (name, cond, extra = "") => {
   await p.waitForURL(/check-email/);
   const conf2 = await latestMail(email2, "Confirm");
   await p.goto(/href="([^"]*type=email)"/.exec(conf2.HTML)[1].replace(/&amp;/g, "&"));
-  await p.waitForURL(BASE + "/");
+  await setupCompany(p, "Rivera Heating");
   ok(
     "confirmation link signs the new account in",
-    await p.locator('summary[aria-label="Account: Blake Rivera"]').isVisible(),
+    await p
+      .locator("summary.tf-account__trigger", { hasText: "Account: Blake Rivera" })
+      .isVisible(),
   );
 
   // Signed-out sign-in with an unconfirmed account

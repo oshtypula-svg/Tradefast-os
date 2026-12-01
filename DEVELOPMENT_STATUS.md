@@ -6,7 +6,7 @@ hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 5 of 9)
+- [ ] Phase 02: Authentication and company accounts (in progress, step 6 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -196,3 +196,33 @@ hosted infrastructure, paid services or real customer data exist.
   These need a device build, planned for the security pass in step 9 or later
   when a simulator is available.
 - Next: step 6, create and switch companies.
+
+### 2026-12-01: Phase 02 step 6, create and switch companies
+
+- Scope: new company setup (name, kinds of work, time zone, address) on web and
+  mobile; a signed-in person with no company sees only setup. Company switcher
+  in the web top bar and in More on mobile, with "Add a company". Company
+  profile page on web, editable by owners and general managers and read-only
+  for everyone else. API: `POST /v1/companies` (needs an `Idempotency-Key`),
+  `GET` and `PATCH /v1/company`, request bodies checked with the shared
+  schemas and capped at 16 KB, field errors returned as `422 invalid_input`.
+  Database: `create_company` now takes the address and a request key, kept in
+  `private.company_requests` so a retried request never makes a second
+  company. Decision 0009 records the approach. Also fixed three accessibility
+  findings from earlier steps: the account button's name, the dashboard's
+  scrollable table, and the mobile tab bar landmark on web.
+- Tests run and results:
+  - `pnpm check`: passed (API unit tests 31, api-client 8, web 9).
+  - `pnpm db:test`: 39 of 39 (12 new: address saved, retries return the same
+    company, keys are per person, keys are unreadable, signed-out refused).
+  - `pnpm db:rollback-test` and `supabase db lint --fail-on warning`: passed.
+  - `scripts/api-smoke.sh`: 13 of 13 against `wrangler dev`.
+  - `scripts/e2e/web-companies.cjs`: 20 of 20, including a forged company
+    cookie falling back to the person's own company, axe with 0 violations on
+    setup, the open switcher and the profile, and no overflow at phone width.
+  - `scripts/e2e/web-auth.cjs`: 24 of 24. `scripts/e2e/mobile-auth.cjs`: 24 of
+    24, now including setup, adding a second company and switching.
+- Not tested: native iOS and Android builds (same as step 5). Editing the
+  company profile is on web only for now; mobile shows the company and
+  switches between companies.
+- Next: step 7, two-step sign-in (MFA) and the device and session list.
