@@ -2,7 +2,6 @@
 
 import {
   AppShell,
-  Avatar,
   CommandPalette,
   useCommandPaletteShortcut,
   type Command,
@@ -11,6 +10,7 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AccountMenu } from "./AccountMenu";
 import { allSections, navGroups } from "./nav";
 
 const COLLAPSED_KEY = "tf.sidebar.collapsed";
@@ -30,7 +30,13 @@ function Wordmark({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function WorkspaceShell({ children }: { children: ReactNode }) {
+export function WorkspaceShell({
+  children,
+  user,
+}: {
+  children: ReactNode;
+  user: { name: string; email: string };
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -95,7 +101,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <kbd aria-hidden>Ctrl K</kbd>
             </button>
             <span style={{ marginInlineStart: "auto" }}>
-              <Avatar name="Alex Morgan" size="sm" />
+              <AccountMenu name={user.name} email={user.email} />
             </span>
           </>
         }

@@ -16,3 +16,6 @@ CLAUDE.md
 
 # Generated from design tokens; checked by a test.
 packages/ui/styles/theme.css
+
+# Supabase email templates use Go template syntax.
+supabase/templates/
