@@ -44,12 +44,18 @@ export async function signInAction(_prev: FormState, form: FormData): Promise<Fo
   const values = { email: text(form, "email") };
   const parsed = signInInput.safeParse({ email: values.email, password: text(form, "password") });
   if (!parsed.success) return { fields: fieldErrors(parsed.error), values };
+  let twoStepPending: boolean;
   try {
-    await (await flows()).signIn(parsed.data);
+    const f = await flows();
+    await f.signIn(parsed.data);
+    const twoStep = await f.twoStepStatus();
+    twoStepPending = twoStep.enabled && twoStep.level !== "aal2";
   } catch (error) {
     return { error: flowError(error), values };
   }
-  redirect(safeNext(text(form, "next")));
+  const next = safeNext(text(form, "next"));
+  // Ask for the app code here, so the page the person asked for is kept.
+  redirect(twoStepPending ? `/two-step?next=${encodeURIComponent(next)}` : next);
 }
 
 export async function signUpAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -134,11 +140,13 @@ export async function newPasswordAction(_prev: FormState, form: FormData): Promi
 }
 
 export async function signOutAction(form: FormData): Promise<void> {
-  const scope = text(form, "scope") === "global" ? "global" : "local";
+  const requested = text(form, "scope");
+  const scope = requested === "global" || requested === "others" ? requested : "local";
   try {
     await (await flows()).signOut(scope);
   } catch {
     // Even if the server call fails, the local cookies are cleared.
   }
-  redirect("/sign-in");
+  // "others" keeps this device signed in.
+  redirect(scope === "others" ? "/security" : "/sign-in");
 }

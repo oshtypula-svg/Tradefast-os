@@ -1,7 +1,8 @@
 "use client";
 
 import { Avatar } from "@tradefast/ui/web";
-import { LogOut } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { signOutAction } from "./app/(auth)/actions";
 import { useDetailsDismiss } from "./useDetailsDismiss";
 
@@ -20,6 +21,10 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
       <div className="tf-account__panel">
         <p className="tf-account__name">{name}</p>
         {email && email !== name && <p className="tf-account__email">{email}</p>}
+        <Link href="/security" className="tf-account__item">
+          <ShieldCheck size={16} aria-hidden />
+          Security and devices
+        </Link>
         <form action={signOutAction}>
           <button type="submit" className="tf-account__item">
             <LogOut size={16} aria-hidden />

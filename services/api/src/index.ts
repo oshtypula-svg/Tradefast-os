@@ -3,12 +3,18 @@
  * verified Supabase access token. Company routes also need X-Company-Id, and
  * the server confirms membership before anything else runs.
  */
-import { COMPANY_PROFILE_EDITORS } from "@tradefast/types";
-import { companyProfileInput, createCompanyInput, fieldErrors } from "@tradefast/validation";
+import { COMPANY_PROFILE_EDITORS, requiresMfa } from "@tradefast/types";
+import {
+  companyProfileInput,
+  createCompanyInput,
+  fieldErrors,
+  useRecoveryCodeInput,
+} from "@tradefast/validation";
 import { createRemoteJWKSet } from "jose";
 import type { z } from "zod";
 import { bearerToken, isUuid, verifyAccessToken, type Principal, type TokenVerifier } from "./auth";
 import { supabaseCompanyStore, type CompanyStore } from "./companies";
+import { supabaseSessionStore, type SessionStore } from "./sessions";
 import { ApiError, errorResponse, json, preflight, readJson, withCors } from "./http";
 import {
   requestedCompanyId,
@@ -29,6 +35,7 @@ export interface Deps {
   verifier: TokenVerifier;
   memberships: MembershipStore;
   companies: CompanyStore;
+  sessions: SessionStore;
   allowedOrigins: readonly string[];
   newRequestId?: () => string;
 }
@@ -42,6 +49,8 @@ interface Context {
 async function authenticate(ctx: Context): Promise<{ principal: Principal; token: string }> {
   const token = bearerToken(ctx.request);
   const principal = await verifyAccessToken(token, ctx.deps.verifier);
+  // The signature is fine, but the device may have been signed out since.
+  if (!(await ctx.deps.sessions.isActive(token))) throw new ApiError("session_revoked");
   return { principal, token };
 }
 
@@ -51,6 +60,8 @@ async function authenticateForCompany(
   const { principal, token } = await authenticate(ctx);
   const companyId = requestedCompanyId(ctx.request);
   const membership = await requireMembership(ctx.deps.memberships, principal, token, companyId);
+  // Owners and accountants work in the company only after two-step sign-in.
+  if (requiresMfa(membership.role) && principal.aal !== "aal2") throw new ApiError("mfa_required");
   return { principal, token, membership };
 }
 
@@ -67,7 +78,7 @@ function idempotencyKey(request: Request): string {
   return value.toLowerCase();
 }
 
-type Handler = (ctx: Context) => Promise<Response>;
+type Handler = (ctx: Context, params: Record<string, string>) => Promise<Response>;
 
 const routes: Record<string, Partial<Record<string, Handler>>> = {
   "/health": {
@@ -85,6 +96,49 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
         },
         ctx.requestId,
       );
+    },
+  },
+  // Devices signed in to this account.
+  "/v1/sessions": {
+    GET: async (ctx) => {
+      const { token } = await authenticate(ctx);
+      return json({ sessions: await ctx.deps.sessions.list(token) }, ctx.requestId);
+    },
+  },
+  // Sign one of them out.
+  "/v1/sessions/:id": {
+    DELETE: async (ctx, params) => {
+      const { token } = await authenticate(ctx);
+      const id = params["id"] ?? "";
+      if (!isUuid(id)) throw new ApiError("not_found");
+      if (!(await ctx.deps.sessions.revoke(token, id.toLowerCase()))) {
+        throw new ApiError("not_found");
+      }
+      return new Response(null, { status: 204, headers: { "x-request-id": ctx.requestId } });
+    },
+  },
+  // Two-step recovery codes: how many are left, and making a new set.
+  "/v1/recovery-codes": {
+    GET: async (ctx) => {
+      const { token } = await authenticate(ctx);
+      return json({ left: await ctx.deps.sessions.recoveryCodesLeft(token) }, ctx.requestId);
+    },
+    POST: async (ctx) => {
+      const { principal, token } = await authenticate(ctx);
+      if (principal.aal !== "aal2") throw new ApiError("mfa_required");
+      const codes = await ctx.deps.sessions.createRecoveryCodes(token);
+      return json({ codes }, ctx.requestId, 201);
+    },
+  },
+  // Lost authenticator app: a right code removes the apps so a new one can be set up.
+  "/v1/recovery-codes/use": {
+    POST: async (ctx) => {
+      const { token } = await authenticate(ctx);
+      const { code } = await parseBody(ctx, useRecoveryCodeInput);
+      if (!(await ctx.deps.sessions.useRecoveryCode(token, code))) {
+        throw new ApiError("invalid_input", { code: "That code is wrong or already used." });
+      }
+      return new Response(null, { status: 204, headers: { "x-request-id": ctx.requestId } });
     },
   },
   // Set up a new company. The caller becomes its owner.
@@ -120,6 +174,29 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   },
 };
 
+/** Exact paths first, then patterns with one :param segment. */
+function matchRoute(path: string): {
+  route: Partial<Record<string, Handler>> | undefined;
+  params: Record<string, string>;
+} {
+  if (routes[path]) return { route: routes[path], params: {} };
+  const parts = path.split("/");
+  for (const [pattern, route] of Object.entries(routes)) {
+    const want = pattern.split("/");
+    if (want.length !== parts.length || !pattern.includes(":")) continue;
+    const params: Record<string, string> = {};
+    const matches = want.every((seg, i) => {
+      if (seg.startsWith(":")) {
+        params[seg.slice(1)] = parts[i] ?? "";
+        return (parts[i] ?? "") !== "";
+      }
+      return seg === parts[i];
+    });
+    if (matches) return { route, params };
+  }
+  return { route: undefined, params: {} };
+}
+
 export async function handleRequest(request: Request, deps: Deps): Promise<Response> {
   const requestId = deps.newRequestId?.() ?? crypto.randomUUID();
   const origin = request.headers.get("origin");
@@ -127,7 +204,7 @@ export async function handleRequest(request: Request, deps: Deps): Promise<Respo
   if (request.method === "OPTIONS") return preflight(origin, deps.allowedOrigins);
 
   const path = new URL(request.url).pathname;
-  const route = routes[path];
+  const { route, params } = matchRoute(path);
   let response: Response;
   if (!route) {
     response = errorResponse("not_found", requestId);
@@ -137,7 +214,7 @@ export async function handleRequest(request: Request, deps: Deps): Promise<Respo
       response = errorResponse("method_not_allowed", requestId);
     } else {
       try {
-        response = await handler({ request, requestId, deps });
+        response = await handler({ request, requestId, deps }, params);
       } catch (error) {
         if (error instanceof ApiError) {
           response = errorResponse(error.code, requestId, error.fields);
@@ -172,6 +249,7 @@ export function depsFromEnv(env: Env): Deps {
       publishableKey: env.SUPABASE_PUBLISHABLE_KEY,
     }),
     companies: supabaseCompanyStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
+    sessions: supabaseSessionStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? "")
       .split(",")
       .map((o) => o.trim())

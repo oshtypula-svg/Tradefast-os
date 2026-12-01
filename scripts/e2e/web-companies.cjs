@@ -5,6 +5,7 @@
 // Reads emails from the local Mailpit inbox. Creates fictional accounts.
 const { chromium } = require("playwright");
 const path = require("path");
+const { totp } = require("./totp.cjs");
 const MAIL = "http://127.0.0.1:54324";
 const BASE = "http://127.0.0.1:3000";
 const AXE = require.resolve("axe-core/axe.min.js", {
@@ -52,14 +53,27 @@ async function signUp(p, name, email) {
   await p.waitForURL(/\/setup\/company/);
 }
 
+const switcher = (p) => p.locator("summary.tf-company-switcher__trigger");
+
+/** Owners turn on two-step sign-in right after creating a company. */
+async function turnOnTwoStep(p) {
+  await p.waitForURL(/\/two-step/);
+  const secret = await p.getByTestId("totp-secret").innerText();
+  await p.getByLabel("6-digit code").fill(totp(secret));
+  await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await p.getByRole("link", { name: "I saved my codes, continue" }).click();
+  await p.waitForURL(BASE + "/");
+  return secret;
+}
+
 async function createCompany(p, name) {
   await p.locator("input[name=name]").fill(name);
   await p.getByLabel("Residential service").check();
   await p.getByRole("button", { name: "Create company" }).click();
-  await p.waitForURL(BASE + "/");
+  // Owners without two-step sign-in yet are sent on to set it up.
+  await switcher(p).or(p.getByTestId("totp-secret")).first().waitFor();
+  if (p.url().includes("/two-step")) await turnOnTwoStep(p);
 }
-
-const switcher = (p) => p.locator("summary.tf-company-switcher__trigger");
 
 (async () => {
   const b = await chromium.launch();
@@ -100,7 +114,14 @@ const switcher = (p) => p.locator("summary.tf-company-switcher__trigger");
   await p.locator("input[name=city]").fill("Boulder");
   await p.locator("input[name=region]").fill("CO");
   await p.getByRole("button", { name: "Create company" }).click();
-  await p.waitForURL(BASE + "/");
+  await p.waitForURL(/\/two-step/);
+  ok("a new owner is asked to turn on two-step sign-in", true);
+  await p.getByTestId("totp-secret").waitFor();
+  await axe(p, "two-step setup");
+  await p.screenshot({ path: `${shots}/web-two-step-setup.png`, fullPage: true });
+  await p.goto(BASE + "/company");
+  ok("an owner cannot skip two-step setup", p.url().endsWith("/two-step"), p.url());
+  await turnOnTwoStep(p);
   ok(
     "creating a company opens the workspace",
     (await switcher(p).innerText()).includes("Delta Comfort"),
@@ -162,6 +183,7 @@ const switcher = (p) => p.locator("summary.tf-company-switcher__trigger");
   // A forged company cookie cannot open someone else's company
   const ctx2 = await b.newContext({ viewport: { width: 1200, height: 900 } });
   const p2 = await ctx2.newPage();
+  globalThis.__p = p2;
   p2.on("pageerror", (e) => errors.push(e.message));
   await signUp(p2, "Eli Park", `eli-${run}@example.test`);
   await createCompany(p2, "Echo Air");

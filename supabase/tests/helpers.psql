@@ -9,12 +9,21 @@ returns void language sql as $$
     now(), now());
 $$;
 
-create or replace function pg_temp.act_as(user_id uuid)
-returns void language plpgsql as $$
+-- Signs the account in on a new device (a row in auth.sessions) and acts as
+-- it. aal2 means the person passed two-step sign-in.
+create or replace function pg_temp.act_as(user_id uuid, level text default 'aal1')
+returns uuid language plpgsql as $$
+declare
+  sid uuid := gen_random_uuid();
 begin
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+  values (sid, user_id, now(), now(), level::auth.aal_level);
   perform set_config('request.jwt.claims',
-    jsonb_build_object('sub', user_id, 'role', 'authenticated')::text, true);
+    jsonb_build_object('sub', user_id, 'role', 'authenticated', 'session_id', sid,
+      'aal', level)::text, true);
   execute 'set local role authenticated';
+  return sid;
 end;
 $$;
 

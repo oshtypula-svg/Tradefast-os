@@ -6,12 +6,15 @@ import { useActionState } from "react";
 import { signInAction, type FormState } from "../actions";
 import { FormMessage } from "../FormMessage";
 
-export function SignInForm({ next, linkError }: { next: string; linkError: boolean }) {
+const NOTICES: Record<string, FormState> = {
+  link: { error: "That link has expired or was already used. Sign in, or request a new link." },
+  session: { notice: "You were signed out on this device. Sign in again to continue." },
+};
+
+export function SignInForm({ next, reason }: { next: string; reason?: string | undefined }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     signInAction,
-    linkError
-      ? { error: "That link has expired or was already used. Sign in, or request a new link." }
-      : {},
+    (reason && NOTICES[reason]) || {},
   );
   return (
     <form action={action} noValidate>

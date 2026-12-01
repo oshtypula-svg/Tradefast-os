@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Set up your company" };
 
 export default async function SetupCompanyPage() {
   const workspace = await getWorkspace();
-  if (!workspace) redirect("/sign-in");
+  if (!workspace) redirect("/auth/signed-out");
   const first = workspace.memberships.length === 0;
   return (
     <>

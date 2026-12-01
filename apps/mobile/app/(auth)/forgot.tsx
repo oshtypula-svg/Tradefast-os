@@ -9,6 +9,7 @@ import {
 import { router } from "expo-router";
 import { useState } from "react";
 import { AuthScreen, FormMessage } from "../../src/auth/AuthScreen";
+import { useSession } from "../../src/auth/session";
 import { authFlows } from "../../src/auth/supabase";
 import { useSubmit } from "../../src/auth/useSubmit";
 
@@ -22,6 +23,7 @@ export default function ForgotPassword() {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run } = useSubmit();
+  const { setPendingPassword, finishPasswordReset } = useSession();
 
   const send = () =>
     run(async () => {
@@ -43,9 +45,12 @@ export default function ForgotPassword() {
         ...(parsed.success ? {} : fieldErrors(parsed.error)),
       });
       if (!parsedCode.success || !parsed.success) return;
+      // With two-step sign-in on, the app code screen appears next and the
+      // password is saved after it; otherwise it is saved right away.
+      setPendingPassword(parsed.data.password);
       await authFlows.verifyRecoveryCode(email, parsedCode.data);
-      await authFlows.updatePassword(parsed.data.password);
-      // Signed in with the new password; the app moves to My Work.
+      const twoStep = await authFlows.twoStepStatus();
+      if (!twoStep.enabled) await finishPasswordReset();
     });
 
   return (

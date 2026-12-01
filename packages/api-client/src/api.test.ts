@@ -96,4 +96,34 @@ describe("API client", () => {
     expect(error).toBeInstanceOf(ApiClientError);
     expect((error as ApiClientError).fields).toEqual({ name: "Enter the company name" });
   });
+
+  it("lists devices and signs one out with DELETE", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.endsWith("/v1/sessions")
+        ? Response.json({ sessions: [{ id: "s1", current: true }] })
+        : new Response(null, { status: 204 }),
+    );
+    const { api } = client(fetchMock as unknown as typeof fetch);
+    expect(await api.sessions()).toEqual([{ id: "s1", current: true }]);
+    await api.revokeSession("s2");
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api/v1/sessions/s2");
+    expect(init.method).toBe("DELETE");
+  });
+
+  it("reads, makes and uses recovery codes", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/use")) return new Response(null, { status: 204 });
+      if (init?.method === "POST")
+        return Response.json({ codes: ["ABCDE-FGHJK"] }, { status: 201 });
+      return Response.json({ left: 3 });
+    });
+    const { api } = client(fetchMock as unknown as typeof fetch);
+    expect(await api.recoveryCodesLeft()).toBe(3);
+    expect(await api.createRecoveryCodes()).toEqual(["ABCDE-FGHJK"]);
+    await api.useRecoveryCode("abcde-fghjk");
+    const [url, init] = fetchMock.mock.calls[2] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api/v1/recovery-codes/use");
+    expect(JSON.parse(init.body as string)).toEqual({ code: "abcde-fghjk" });
+  });
 });

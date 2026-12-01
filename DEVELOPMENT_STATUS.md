@@ -6,7 +6,7 @@ hosted infrastructure, paid services or real customer data exist.
 
 - [x] Phase 00: Foundation and documentation
 - [x] Phase 01: Brand and design system
-- [ ] Phase 02: Authentication and company accounts (in progress, step 6 of 9)
+- [ ] Phase 02: Authentication and company accounts (in progress, step 7 of 9)
 - [ ] Phase 03: Permissions onboarding workspaces
 - [ ] Phase 04: CRM and equipment
 - [ ] Phase 05: Estimates proposals pricebook
@@ -226,3 +226,40 @@ hosted infrastructure, paid services or real customer data exist.
   company profile is on web only for now; mobile shows the company and
   switches between companies.
 - Next: step 7, two-step sign-in (MFA) and the device and session list.
+
+### 2026-12-01: Phase 02 step 7, two-step sign-in and signed-in devices
+
+- Scope: two-step sign-in with an authenticator app on web and mobile, required
+  for owners and accountants and optional for others; a code screen after
+  password, email-code and reset sign-ins, accepting a code from any of the
+  person's apps; ten single-use recovery codes shown when two-step sign-in is
+  turned on, a "Lost your phone?" path that uses one and then sets up a new
+  app, and "Make new recovery codes"; a Security and devices page on web and a
+  Security section in More on mobile, listing authenticator apps, recovery
+  codes left and signed-in devices, with per-device sign-out and "sign out all
+  other devices". Signed-out devices now lose access at once: the API and the
+  database both check that the token's session still exists. The API returns
+  `401 session_revoked`, `403 mfa_required` and `429 rate_limited`, and adds
+  `GET`/`POST /v1/recovery-codes` and `POST /v1/recovery-codes/use`. Owners
+  can change company settings only after two-step sign-in. Decision 0010
+  records the approach. The mobile app now reopens on the screen it was
+  showing after a reload, and the QR code now draws on the mobile web build.
+- Tests run and results:
+  - `pnpm check`: passed (API unit tests 41, api-client 21, validation 18, ui
+    137, web 9).
+  - `pnpm db:test`: 66 of 66 (27 new: revoked sessions see nothing and can't
+    create companies, owners need `aal2` to edit the company, people list and
+    end only their own sessions, ending one is audited; recovery codes need
+    `aal2`, are stored only as hashes, work once and only for their own
+    account, remove the lost apps, are audited and lock after 5 wrong tries).
+  - `pnpm db:rollback-test` and `supabase db lint --fail-on warning`: passed.
+  - `scripts/api-smoke.sh`: 21 of 21, including a revoked device refused at
+    once by both the API and the Data API.
+  - `scripts/e2e/web-security.cjs`: 29 of 29. `web-companies.cjs`: 23 of 23.
+    `web-auth.cjs`: 24 of 24. `mobile-auth.cjs`: 38 of 38. axe found 0
+    violations on the two-step, recovery code and security screens.
+- Not tested: native iOS and Android builds, the phone-only "Open
+  authenticator app" and "Save or share codes" buttons. Support-assisted reset
+  for someone who loses both phone and codes is a process still to define
+  (decision 0010).
+- Next: step 8, Apple, Google and passkey sign-in, built and turned off.

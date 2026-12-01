@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, formatPercent, formatQuantity, initials } from "./format";
+import { describeDevice, formatMoney, formatPercent, formatQuantity, initials } from "./format";
 
 describe("formatMoney", () => {
   it("formats integer cents", () => {
@@ -37,5 +37,23 @@ describe("initials", () => {
     expect(initials("Maria de la Cruz")).toBe("MC");
     expect(initials("  jo  ")).toBe("J");
     expect(initials("")).toBe("?");
+  });
+});
+
+describe("describeDevice", () => {
+  it("names common browsers and systems", () => {
+    expect(
+      describeDevice(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+      ),
+    ).toBe("Chrome on Windows");
+    expect(
+      describeDevice(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      ),
+    ).toBe("Safari on iPhone");
+    expect(describeDevice("TradeFast/1 CFNetwork/1490 Darwin/24.0.0")).toBe("TradeFast app");
+    expect(describeDevice(null)).toBe("Unknown device");
+    expect(describeDevice("something odd")).toBe("Unknown device");
   });
 });

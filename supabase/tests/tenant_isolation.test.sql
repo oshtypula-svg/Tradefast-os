@@ -66,7 +66,8 @@ select throws_ok($$select * from public.platform_admins$$, '42501', null,
 select throws_ok($$select * from audit.events$$, '42501', null,
   'the audit log is hidden from members');
 
--- Avery can edit their own company.
+-- Avery, an owner, can edit their own company after two-step sign-in.
+select pg_temp.act_as('a0000000-0000-0000-0000-00000000000a', 'aal2');
 select lives_ok($$update public.companies set city = 'Duluth'
   where id = (select north from ids)$$, 'the owner can edit the company profile');
 select is((select city from public.companies where id = (select north from ids)), 'Duluth',

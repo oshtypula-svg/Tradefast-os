@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { supabaseEnv } from "../env";
 
 /**
@@ -8,8 +8,13 @@ import { supabaseEnv } from "../env";
  */
 export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
+  const incoming = await headers();
   const { url, publishableKey } = supabaseEnv();
+  // Sign-ins run on this server, so pass on the person's browser name; the
+  // devices list shows it ("Safari on iPhone").
+  const userAgent = incoming.get("user-agent");
   return createServerClient(url, publishableKey, {
+    ...(userAgent ? { global: { headers: { "user-agent": userAgent } } } : {}),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(list) {
