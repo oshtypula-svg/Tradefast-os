@@ -71,6 +71,12 @@ export const API_ERROR_CODES = [
   "invalid_input",
   "idempotency_key_required",
   "rate_limited",
+  "seat_limit_reached",
+  "already_on_team",
+  "already_invited",
+  "invite_not_found",
+  "invite_closed",
+  "invite_wrong_account",
   "upstream_unavailable",
   "internal_error",
 ] as const;
@@ -160,4 +166,66 @@ export function parseSignInMethods(value: string | null | undefined): ExtraSignI
       .filter(Boolean),
   );
   return EXTRA_SIGN_IN_METHODS.filter((m) => wanted.has(m));
+}
+
+/** A person on a company's team, as GET /v1/team returns it. */
+export interface TeamMember {
+  membershipId: string;
+  userId: string;
+  displayName: string;
+  email: string;
+  role: CompanyRole;
+  customRoleId: string | null;
+  customRoleName: string | null;
+  status: MembershipStatus;
+  joinedAt: string;
+}
+
+export const INVITE_STATUSES = ["pending", "accepted", "cancelled"] as const;
+export type InviteStatus = (typeof INVITE_STATUSES)[number];
+
+export interface TeamInvite {
+  id: string;
+  email: string;
+  role: CompanyRole;
+  customRoleId: string | null;
+  status: InviteStatus;
+  expiresAt: string;
+  sentCount: number;
+  lastSentAt: string;
+  createdAt: string;
+}
+
+/** Seats on the company's plan. Subcontractors don't use one. */
+export interface CompanySeats {
+  plan: string;
+  limit: number;
+  used: number;
+  trialEndsAt: string | null;
+}
+
+export interface TeamOverview {
+  members: TeamMember[];
+  /** Open invites; empty for people who can't invite or manage the team. */
+  invites: TeamInvite[];
+  seats: CompanySeats;
+}
+
+/** Response of creating or resending an invite. The link holds the secret token. */
+export interface SentInvite {
+  id: string;
+  email: string;
+  link: string;
+  /** False when no email service is set up; share the link another way. */
+  emailSent: boolean;
+}
+
+export interface InvitePreview {
+  companyName: string;
+  role: CompanyRole;
+  customRoleName: string | null;
+  email: string;
+  invitedBy: string | null;
+  state: "open" | "accepted" | "cancelled" | "expired";
+  expiresAt: string;
 }

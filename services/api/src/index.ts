@@ -4,18 +4,22 @@
  * the server confirms membership before anything else runs.
  */
 import type { EffectivePermissions } from "@tradefast/permissions";
-import { requiresMfa } from "@tradefast/types";
+import { COMPANY_ROLE_LABELS, requiresMfa, type TeamInvite } from "@tradefast/types";
 import {
   companyProfileInput,
   createCompanyInput,
   fieldErrors,
+  inviteInput,
+  inviteTokenInput,
   useRecoveryCodeInput,
 } from "@tradefast/validation";
 import { createRemoteJWKSet } from "jose";
 import type { z } from "zod";
 import { bearerToken, isUuid, verifyAccessToken, type Principal, type TokenVerifier } from "./auth";
 import { supabaseCompanyStore, type CompanyStore } from "./companies";
+import { inviteEmail, mailpitMailer, noMailer, type Mailer } from "./mail";
 import { supabaseSessionStore, type SessionStore } from "./sessions";
+import { supabaseTeamStore, type TeamStore } from "./team";
 import { ApiError, errorResponse, json, preflight, readJson, withCors } from "./http";
 import {
   requestedCompanyId,
@@ -31,6 +35,11 @@ export interface Env {
   SUPABASE_PUBLISHABLE_KEY: string;
   /** Comma-separated web origins allowed to call the API from a browser. */
   ALLOWED_ORIGINS?: string;
+  /** The web app, for links in emails, such as http://localhost:3000. */
+  APP_URL?: string;
+  /** Local only: Mailpit's address, so invite emails land in its inbox. */
+  MAIL_API_URL?: string;
+  MAIL_FROM?: string;
 }
 
 export interface Deps {
@@ -38,6 +47,10 @@ export interface Deps {
   memberships: MembershipStore;
   companies: CompanyStore;
   sessions: SessionStore;
+  team: TeamStore;
+  mailer: Mailer;
+  /** Base of links in emails, without a trailing slash. */
+  appUrl: string;
   allowedOrigins: readonly string[];
   newRequestId?: () => string;
 }
@@ -85,6 +98,29 @@ function idempotencyKey(request: Request): string {
   const value = request.headers.get("idempotency-key");
   if (!value || !isUuid(value)) throw new ApiError("idempotency_key_required");
   return value.toLowerCase();
+}
+
+function inviteLink(ctx: Context, token: string): string {
+  return `${ctx.deps.appUrl}/invite/${token}`;
+}
+
+/** Emails an invite. The link works without the email, so a failure is not an error. */
+async function sendInvite(
+  ctx: Context,
+  input: { email: string; token: string; role: TeamInvite["role"] },
+): Promise<{ link: string; emailSent: boolean }> {
+  const link = inviteLink(ctx, input.token);
+  const company = await ctx.deps.team.previewInvite(input.token);
+  const emailSent = await ctx.deps.mailer.send(
+    inviteEmail({
+      to: input.email,
+      companyName: company?.companyName ?? "a company",
+      roleLabel: (company?.customRoleName ?? COMPANY_ROLE_LABELS[input.role]).toLowerCase(),
+      invitedBy: company?.invitedBy ?? null,
+      link,
+    }),
+  );
+  return { link, emailSent };
 }
 
 type Handler = (ctx: Context, params: Record<string, string>) => Promise<Response>;
@@ -180,6 +216,83 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
       return json({ company, role: membership.role, access }, ctx.requestId);
     },
   },
+  // The team: members, open invites and seats.
+  "/v1/team": {
+    GET: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.view");
+      const canSeeInvites =
+        access.permissions.includes("team.invite") || access.permissions.includes("team.manage");
+      const [members, invites, seats] = await Promise.all([
+        ctx.deps.team.members(token, membership.companyId),
+        canSeeInvites ? ctx.deps.team.invites(token, membership.companyId) : Promise.resolve([]),
+        ctx.deps.team.seats(token, membership.companyId),
+      ]);
+      if (!seats) throw new ApiError("not_allowed");
+      return json({ members, invites, seats }, ctx.requestId);
+    },
+  },
+  // Invite someone by email. Retries carry the same Idempotency-Key.
+  "/v1/invites": {
+    POST: async (ctx) => {
+      const { token, access, membership } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.invite");
+      const key = idempotencyKey(ctx.request);
+      const input = await parseBody(ctx, inviteInput);
+      const made = await ctx.deps.team.createInvite(token, membership.companyId, input, key);
+      const sent = await sendInvite(ctx, {
+        email: input.email,
+        token: made.token,
+        role: input.role,
+      });
+      return json({ id: made.id, email: input.email, ...sent }, ctx.requestId, 201);
+    },
+  },
+  // Send again with a new link; the old link stops working.
+  "/v1/invites/:id/resend": {
+    POST: async (ctx, params) => {
+      const { token, access } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.invite");
+      const id = params["id"] ?? "";
+      if (!isUuid(id)) throw new ApiError("invite_not_found");
+      const again = await ctx.deps.team.resendInvite(token, id.toLowerCase());
+      const preview = await ctx.deps.team.previewInvite(again.token);
+      const sent = await sendInvite(ctx, {
+        email: again.email,
+        token: again.token,
+        role: preview?.role ?? "technician",
+      });
+      return json({ id: again.id, email: again.email, ...sent }, ctx.requestId);
+    },
+  },
+  "/v1/invites/:id": {
+    DELETE: async (ctx, params) => {
+      const { token, access } = await authenticateForCompany(ctx);
+      requirePermission(access, "team.invite");
+      const id = params["id"] ?? "";
+      if (!isUuid(id)) throw new ApiError("invite_not_found");
+      await ctx.deps.team.cancelInvite(token, id.toLowerCase());
+      return new Response(null, { status: 204, headers: { "x-request-id": ctx.requestId } });
+    },
+  },
+  // What an invite link is for. No sign-in: the token is the secret.
+  "/v1/invites/preview": {
+    POST: async (ctx) => {
+      const { token } = await parseBody(ctx, inviteTokenInput);
+      const preview = await ctx.deps.team.previewInvite(token);
+      if (!preview) throw new ApiError("invite_not_found");
+      return json({ invite: preview }, ctx.requestId);
+    },
+  },
+  // Join the company. Only the account with the invited email can.
+  "/v1/invites/accept": {
+    POST: async (ctx) => {
+      const { token } = await authenticate(ctx);
+      const body = await parseBody(ctx, inviteTokenInput);
+      const companyId = await ctx.deps.team.acceptInvite(token, body.token);
+      return json({ companyId }, ctx.requestId);
+    },
+  },
   // What the caller may do in the company named in X-Company-Id.
   "/v1/permissions": {
     GET: async (ctx) => {
@@ -250,7 +363,13 @@ let cached: { key: string; deps: Deps } | undefined;
 
 /** Builds dependencies once per Worker isolate; the key set is cached by jose. */
 export function depsFromEnv(env: Env): Deps {
-  const key = `${env.SUPABASE_URL}|${env.SUPABASE_PUBLISHABLE_KEY}|${env.ALLOWED_ORIGINS ?? ""}`;
+  const key = [
+    env.SUPABASE_URL,
+    env.SUPABASE_PUBLISHABLE_KEY,
+    env.ALLOWED_ORIGINS,
+    env.APP_URL,
+    env.MAIL_API_URL,
+  ].join("|");
   if (cached?.key === key) return cached.deps;
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const deps: Deps = {
@@ -265,6 +384,11 @@ export function depsFromEnv(env: Env): Deps {
     }),
     companies: supabaseCompanyStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
     sessions: supabaseSessionStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
+    team: supabaseTeamStore({ url: base, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }),
+    mailer: env.MAIL_API_URL
+      ? mailpitMailer({ url: env.MAIL_API_URL, from: env.MAIL_FROM ?? "team@tradefast.test" })
+      : noMailer,
+    appUrl: (env.APP_URL ?? "http://localhost:3000").replace(/\/$/, ""),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? "")
       .split(",")
       .map((o) => o.trim())

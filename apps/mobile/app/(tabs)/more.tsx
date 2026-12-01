@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountSection } from "../../src/auth/AccountSection";
 import { SecuritySection } from "../../src/auth/SecuritySection";
+import { usePermissions } from "../../src/company/CompanyContext";
 import { CompanySection } from "../../src/company/CompanySection";
 
 const later: { title: string; subtitle: string }[] = [
@@ -19,6 +20,7 @@ const later: { title: string; subtitle: string }[] = [
 export default function More() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { can } = usePermissions();
   return (
     <View
       role="main"
@@ -29,6 +31,15 @@ export default function More() {
           More
         </Text>
         <CompanySection />
+        {can("team.view") ? (
+          <Card padded={false}>
+            <ListRow
+              title="Team"
+              subtitle="People, invites and seats"
+              onPress={() => router.push("/team")}
+            />
+          </Card>
+        ) : null}
         <AccountSection />
         <SecuritySection />
         <Card padded={false}>

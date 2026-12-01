@@ -2,7 +2,10 @@ import { resolvePermissions, type PermissionOverride } from "@tradefast/permissi
 import { SignJWT, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Principal } from "./auth";
-import type { CompanyProfile } from "@tradefast/types";
+import type { CompanyProfile, CompanyRole } from "@tradefast/types";
+import type { MailMessage } from "./mail";
+import { inviteEmail } from "./mail";
+import type { TeamStore } from "./team";
 import { supabaseCompanyStore, type CompanyStore } from "./companies";
 import { ApiError } from "./http";
 import { handleRequest, type Deps } from "./index";
@@ -84,6 +87,61 @@ const fakeSessions = {
   },
 };
 
+/** Mail the API sent, newest last. */
+const sentMail: MailMessage[] = [];
+
+/** In-memory invites, enough to check the API's own rules. */
+const TOKEN = "t".repeat(43);
+const invites = new Map<string, { email: string; role: CompanyRole; key: string }>();
+const fakeTeam: TeamStore = {
+  members: async () => [],
+  invites: async () =>
+    [...invites.entries()].map(([id, i]) => ({
+      id,
+      email: i.email,
+      role: i.role,
+      customRoleId: null,
+      status: "pending" as const,
+      expiresAt: "2026-12-08T00:00:00Z",
+      sentCount: 1,
+      lastSentAt: "2026-12-01T00:00:00Z",
+      createdAt: "2026-12-01T00:00:00Z",
+    })),
+  seats: async () => ({ plan: "trial", limit: 5, used: 1 + invites.size, trialEndsAt: null }),
+  createInvite: async (_t, _c, input, key) => {
+    for (const [id, i] of invites) if (i.key === key) return { id, token: TOKEN };
+    if ([...invites.values()].some((i) => i.email === input.email))
+      throw new ApiError("already_invited");
+    const id = crypto.randomUUID();
+    invites.set(id, { email: input.email, role: input.role, key });
+    return { id, token: TOKEN };
+  },
+  resendInvite: async (_t, id) => {
+    const i = invites.get(id);
+    if (!i) throw new ApiError("invite_not_found");
+    return { id, token: TOKEN, email: i.email };
+  },
+  cancelInvite: async (_t, id) => {
+    if (!invites.delete(id)) throw new ApiError("invite_not_found");
+  },
+  previewInvite: async (token) =>
+    token === TOKEN
+      ? {
+          companyName: "North Air <script>",
+          role: "technician",
+          customRoleName: null,
+          email: "teo@example.test",
+          invitedBy: "Avery",
+          state: "open",
+          expiresAt: "2026-12-08T00:00:00Z",
+        }
+      : null,
+  acceptInvite: async (_t, token) => {
+    if (token !== TOKEN) throw new ApiError("invite_not_found");
+    return NORTH;
+  },
+};
+
 /** In-memory stand-in for the database. Same key, same company. */
 function fakeCompanies(): CompanyStore & {
   byKey: Map<string, string>;
@@ -143,6 +201,9 @@ beforeAll(async () => {
     },
     companies: fakeCompanies(),
     sessions: fakeSessions,
+    team: fakeTeam,
+    mailer: { send: async (m) => (sentMail.push(m), true) },
+    appUrl: "http://localhost:3000",
     allowedOrigins: ["http://localhost:3000"],
     newRequestId: () => "req-1",
   };
@@ -454,6 +515,130 @@ describe("permissions", () => {
       "x-company-id": SOUTH,
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe("team and invites", () => {
+  const owner = async () => ({
+    authorization: `Bearer ${await token({ aal: "aal2" })}`,
+    "x-company-id": NORTH,
+  });
+
+  it("shows the team to people with team.view", async () => {
+    const res = await get("/v1/team", await owner());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ seats: { limit: 5 } });
+  });
+
+  it("hides the team from a technician", async () => {
+    const res = await get("/v1/team", {
+      authorization: `Bearer ${await token({ sub: BLAIR })}`,
+      "x-company-id": NORTH,
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("invites by email, sends the link and returns it", async () => {
+    const res = await send(
+      "POST",
+      "/v1/invites",
+      { email: " Teo@Example.test ", role: "technician" },
+      { ...(await owner()), "idempotency-key": KEY },
+    );
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { link: string; emailSent: boolean; email: string };
+    expect(body).toMatchObject({ email: "teo@example.test", emailSent: true });
+    expect(body.link).toBe(`http://localhost:3000/invite/${TOKEN}`);
+    const mail = sentMail.at(-1);
+    expect(mail?.to).toBe("teo@example.test");
+    expect(mail?.text).toContain(body.link);
+  });
+
+  it("needs an idempotency key and a valid email", async () => {
+    expect(
+      (
+        await send(
+          "POST",
+          "/v1/invites",
+          { email: "x@example.test", role: "technician" },
+          await owner(),
+        )
+      ).status,
+    ).toBe(400);
+    const res = await send(
+      "POST",
+      "/v1/invites",
+      { email: "nope", role: "boss" },
+      { ...(await owner()), "idempotency-key": crypto.randomUUID() },
+    );
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({
+      fields: { email: expect.any(String), role: expect.any(String) },
+    });
+  });
+
+  it("refuses people without team.invite", async () => {
+    const res = await send(
+      "POST",
+      "/v1/invites",
+      { email: "z@example.test", role: "technician" },
+      {
+        authorization: `Bearer ${await token({ sub: BLAIR })}`,
+        "x-company-id": NORTH,
+        "idempotency-key": crypto.randomUUID(),
+      },
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it("reports a second invite to the same email", async () => {
+    const res = await send(
+      "POST",
+      "/v1/invites",
+      { email: "teo@example.test", role: "technician" },
+      { ...(await owner()), "idempotency-key": crypto.randomUUID() },
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "already_invited" });
+  });
+
+  it("previews a link without signing in", async () => {
+    const res = await send("POST", "/v1/invites/preview", { token: TOKEN });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ invite: { companyName: "North Air <script>" } });
+    expect((await send("POST", "/v1/invites/preview", { token: "u".repeat(43) })).status).toBe(404);
+    expect((await send("POST", "/v1/invites/preview", { token: "short" })).status).toBe(422);
+  });
+
+  it("accepts only when signed in", async () => {
+    expect((await send("POST", "/v1/invites/accept", { token: TOKEN })).status).toBe(401);
+    const res = await send(
+      "POST",
+      "/v1/invites/accept",
+      { token: TOKEN },
+      { authorization: `Bearer ${await token({ sub: BLAIR })}` },
+    );
+    expect(await res.json()).toEqual({ companyId: NORTH });
+  });
+
+  it("resends and cancels", async () => {
+    const [id] = [...invites.keys()];
+    const again = await send("POST", `/v1/invites/${id}/resend`, {}, await owner());
+    expect(again.status).toBe(200);
+    expect((await send("DELETE", `/v1/invites/${id}`, undefined, await owner())).status).toBe(204);
+    expect((await send("DELETE", `/v1/invites/${id}`, undefined, await owner())).status).toBe(404);
+  });
+
+  it("escapes names in the email", () => {
+    const mail = inviteEmail({
+      to: "a@example.test",
+      companyName: "<b>Bad</b>",
+      roleLabel: "technician",
+      invitedBy: null,
+      link: "http://localhost:3000/invite/x",
+    });
+    expect(mail.html).not.toContain("<b>Bad</b>");
+    expect(mail.html).toContain("&lt;b&gt;Bad&lt;/b&gt;");
   });
 });
 

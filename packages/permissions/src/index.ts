@@ -5,7 +5,7 @@
  * mirrors the same rules so apps can hide what a person can't do and the API
  * can refuse early. Hiding is never the only check.
  */
-import { MFA_REQUIRED_ROLES, type CompanyRole } from "@tradefast/types";
+import { COMPANY_ROLES, MFA_REQUIRED_ROLES, type CompanyRole } from "@tradefast/types";
 import {
   PERMISSIONS,
   ROLE_TEMPLATES,
@@ -115,4 +115,18 @@ export function canAny(
 /** True when an amount needs approval under a limit (null = no limit). */
 export function exceedsLimit(limit: number | null, amount: number): boolean {
   return limit !== null && amount > limit;
+}
+
+/**
+ * Roles a person may give others (invite or change to): owners may give any
+ * role; others only roles whose permissions they all have, never owner. The
+ * database applies the same rule (private.can_grant_role).
+ */
+export function grantableRoles(effective: EffectivePermissions | null | undefined): CompanyRole[] {
+  if (!effective) return [];
+  if (effective.role === "owner" && effective.twoStepSatisfied) return [...COMPANY_ROLES];
+  const mine = new Set(effective.permissions);
+  return COMPANY_ROLES.filter(
+    (r) => r !== "owner" && ROLE_TEMPLATES[r].permissions.every((p) => mine.has(p)),
+  );
 }

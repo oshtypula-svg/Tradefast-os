@@ -520,3 +520,52 @@ a.tf-account__item {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Team ---------------------------------------------------------------------- */
+
+.tf-team__invite {
+  display: grid;
+  gap: var(--tf-space-3);
+  justify-items: start;
+}
+
+.tf-team__invite-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--tf-space-3);
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .tf-team__invite-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tf-team__link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tf-space-2);
+  margin: var(--tf-space-2) 0;
+  max-width: 100%;
+}
+
+.tf-team__link code {
+  overflow-wrap: anywhere;
+  font-size: var(--tf-font-size-sm);
+  padding: var(--tf-space-1) var(--tf-space-2);
+  border-radius: var(--tf-radius-sm);
+  background: var(--tf-color-surface);
+  border: 1px solid var(--tf-color-border);
+}
+
+.tf-team__row {
+  align-items: flex-start;
+}
+
+.tf-team__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tf-space-2);
+}

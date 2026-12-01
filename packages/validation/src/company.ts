@@ -63,3 +63,22 @@ export const createCompanyInput = companyProfileInput
   .omit({ legalName: true })
   .extend({ countryCode: countryCode.default("US") });
 export type CreateCompanyInput = z.infer<typeof createCompanyInput>;
+
+/** Inviting someone to the company. */
+export const inviteInput = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254, "Use 254 characters or fewer")
+    .pipe(z.email("Enter a valid email address")),
+  role: companyRole,
+  customRoleId: z.uuid().nullish(),
+});
+export type InviteInput = z.infer<typeof inviteInput>;
+
+/** The secret part of an invite link: 43 base64url characters. */
+export const inviteToken = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{43}$/, "This invite link isn't complete");
+export const inviteTokenInput = z.object({ token: inviteToken });

@@ -4,3 +4,8 @@
 SUPABASE_URL=http://127.0.0.1:54321
 SUPABASE_PUBLISHABLE_KEY=
 ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:8081,http://localhost:8082
+# Links in invite emails point here.
+APP_URL=http://localhost:3000
+# Local only: invite emails go to the Mailpit inbox (http://127.0.0.1:54324).
+# Leave unset to skip sending; invites can still be shared by link.
+MAIL_API_URL=http://127.0.0.1:54324

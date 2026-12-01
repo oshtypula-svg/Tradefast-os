@@ -1,0 +1,199 @@
+// Browser test of joining a team from an invite link in the mobile app
+// (Expo web export, phone viewport). The owner invites from the web app.
+// Needs the services of web-team.cjs plus the mobile export on :8082.
+// Run: node scripts/e2e/mobile-team.cjs <screenshot-dir>
+const { chromium, devices } = require("playwright");
+const path = require("path");
+const { totp } = require("./totp.cjs");
+const MAIL = "http://127.0.0.1:54324";
+const BASE = "http://127.0.0.1:3000";
+const AXE = require.resolve("axe-core/axe.min.js", {
+  paths: [path.join(__dirname, "../../packages/ui")],
+});
+const shots = process.argv[2];
+
+async function mailCode(to) {
+  for (let i = 0; i < 30; i++) {
+    const r = await (
+      await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent("to:" + to)}`)
+    ).json();
+    const m = (r.messages || []).find((m) => m.Subject.includes("Confirm"));
+    if (m) {
+      const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+      return /letter-spacing:4px">(\d{6})</.exec(full.HTML)[1];
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("no mail for " + to);
+}
+
+const results = [];
+const ok = (name, cond, extra = "") => results.push(`${cond ? "ok  " : "FAIL"} ${name} ${extra}`);
+
+async function axe(p, name) {
+  await p.addScriptTag({ path: AXE });
+  const v = await p.evaluate(async () =>
+    (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map(
+      (v) => `${v.id}(${v.nodes.map((n) => n.target.join(" ")).join(";")})`,
+    ),
+  );
+  ok(`axe: ${name}`, v.length === 0, v.join(","));
+}
+
+async function signUp(p, name, email) {
+  await p.goto(BASE + "/sign-up");
+  await p.getByLabel("Your name").fill(name);
+  await p.getByLabel("Email").fill(email);
+  await p.getByLabel("Password").fill("company test password 1");
+  await p.getByRole("button", { name: "Create account" }).click();
+  await p.waitForURL(/check-email/);
+  await p.getByLabel("6-digit code").fill(await mailCode(email));
+  await p.getByRole("button", { name: "Sign in" }).click();
+  await p.waitForURL(/\/setup\/company/);
+}
+
+const switcher = (p) => p.locator("summary.tf-company-switcher__trigger");
+
+/** Owners turn on two-step sign-in right after creating a company. */
+async function turnOnTwoStep(p) {
+  await p.waitForURL(/\/two-step/);
+  const secret = await p.getByTestId("totp-secret").innerText();
+  await p.getByLabel("6-digit code").fill(totp(secret));
+  await p.getByRole("button", { name: "Turn on two-step sign-in" }).click();
+  await p.getByRole("link", { name: "I saved my codes, continue" }).click();
+  await p.waitForURL(BASE + "/");
+  return secret;
+}
+
+async function createCompany(p, name) {
+  await p.locator("input[name=name]").fill(name);
+  await p.getByLabel("Residential service").check();
+  await p.getByRole("button", { name: "Create company" }).click();
+  // Owners without two-step sign-in yet are sent on to set it up.
+  await switcher(p).or(p.getByTestId("totp-secret")).first().waitFor();
+  if (p.url().includes("/two-step")) await turnOnTwoStep(p);
+}
+
+/** The newest invite email to this address: its link, pointed at this test's host. */
+async function inviteLink(to, after = 0) {
+  for (let i = 0; i < 30; i++) {
+    const r = await (
+      await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent("to:" + to)}`)
+    ).json();
+    const m = (r.messages || []).find(
+      (m) => m.Subject.startsWith("Join ") && new Date(m.Created).getTime() > after,
+    );
+    if (m) {
+      const full = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+      const link = /https?:\/\/[^\s"<]+\/invite\/[A-Za-z0-9_-]{43}/.exec(full.Text)[0];
+      return { link: link.replace(/^https?:\/\/[^/]+/, BASE), subject: m.Subject };
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("no invite mail for " + to);
+}
+
+const MOBILE = "http://localhost:8082";
+
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+  globalThis.__p = p;
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  const run = Date.now();
+  const company = `Mesa Air ${run}`;
+  const installer = `ines-${run}@example.test`;
+
+  // An owner on the web invites an installer.
+  await signUp(p, "Jo Mesa", `jo-${run}@example.test`);
+  await createCompany(p, company);
+  await p.goto(BASE + "/team");
+  await p.getByLabel("Email").fill(installer);
+  await p.getByLabel("Role").selectOption("installer");
+  await p.getByRole("button", { name: "Send invite" }).click();
+  await p.getByText(`Invite sent to ${installer}.`).waitFor();
+  const { link } = await inviteLink(installer);
+  const token = link.split("/invite/")[1];
+
+  // The installer opens the link in the mobile app.
+  const m = await (await b.newContext({ ...devices["iPhone 13"] })).newPage();
+  globalThis.__p = m;
+  m.on("pageerror", (e) => errors.push(e.message));
+  const field = (label) => m.getByLabel(label, { exact: true }).filter({ visible: true });
+  const axeM = async (name) => {
+    await m.addScriptTag({ path: AXE });
+    const v = await m.evaluate(async () =>
+      (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map(
+        (v) => `${v.id}(${v.nodes.map((n) => n.target.join(" ")).join(";")})`,
+      ),
+    );
+    ok(`axe: ${name}`, v.length === 0, v.join(","));
+  };
+  await m.goto(`${MOBILE}/invite/${token}`);
+  await m
+    .getByText(`Join ${company}`)
+    .filter({ visible: true })
+    .first()
+    .waitFor({ timeout: 15000 });
+  ok(
+    "the app says which company and role",
+    await m.getByText("as an installer").filter({ visible: true }).first().isVisible(),
+  );
+  await axeM("mobile invite");
+  await m.screenshot({ path: `${shots}/mobile-invite.png` });
+  await m.getByRole("button", { name: "Create your account" }).click();
+  await m.getByText("Create your account").filter({ visible: true }).first().waitFor();
+  await m.waitForTimeout(600);
+  await field("Your name").fill("Ines Roa");
+  await field("Email").fill(installer);
+  await field("Password").fill("mobile password 123");
+  await m.getByRole("button", { name: "Create account" }).click();
+  await m.getByText("Check your email").waitFor();
+  await field("6-digit code").fill(await mailCode(installer));
+  await m.getByRole("button", { name: "Confirm and sign in" }).click();
+  await m
+    .getByRole("button", { name: `Join ${company}` })
+    .filter({ visible: true })
+    .waitFor({ timeout: 15000 });
+  ok("after confirming, the app goes back to the invite", true);
+  await m
+    .getByRole("button", { name: `Join ${company}` })
+    .filter({ visible: true })
+    .click();
+  await m.waitForTimeout(800);
+  await m
+    .getByRole("tab", { name: /More/ })
+    .or(m.getByRole("link", { name: /More/ }))
+    .filter({ visible: true })
+    .first()
+    .click();
+  await m.getByTestId("company-role").filter({ visible: true }).waitFor({ timeout: 15000 });
+  ok(
+    "joined as an installer",
+    (await m.getByTestId("company-role").filter({ visible: true }).innerText()) === "Installer",
+  );
+  ok(
+    "installers don't get the team screen",
+    (await m.getByRole("button", { name: /^Team/ }).filter({ visible: true }).count()) === 0,
+  );
+  await m.goto(`${MOBILE}/team`);
+  await m
+    .getByText("The team list is for managers")
+    .filter({ visible: true })
+    .first()
+    .waitFor({ timeout: 15000 });
+  ok("opening the team screen directly says it's for managers", true);
+
+  await p.goto(BASE + "/team");
+  ok("the owner sees the installer on the team", await p.getByText("Ines Roa").isVisible());
+
+  ok("no page errors", errors.length === 0, errors.join(" | "));
+  console.log(results.join("\n"));
+  await b.close();
+})().catch(async (e) => {
+  await globalThis.__p?.screenshot({ path: `${shots}/mobile-team-fail.png` }).catch(() => {});
+  console.log(results.join("\n"));
+  console.error("ERROR", e.message.split("\n")[0]);
+  process.exit(1);
+});

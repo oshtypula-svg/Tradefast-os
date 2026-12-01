@@ -28,6 +28,8 @@ export interface Section {
   icon: ReactNode;
   /** Roadmap phase that builds this area (docs/ROADMAP.md). */
   phase: number;
+  /** True once the area has its own page (no placeholder). */
+  ready?: boolean;
   keywords?: string[];
 }
 
@@ -139,7 +141,9 @@ export const navGroups: SectionGroup[] = [
         href: "/team",
         label: "Team",
         icon: i(UsersRound),
+        // People and invites arrive in Phase 03; time and payroll in Phase 09.
         phase: 9,
+        ready: true,
         keywords: ["employees", "time", "payroll"],
       },
     ],
